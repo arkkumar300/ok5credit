@@ -187,47 +187,74 @@ export default function UserInfo() {
         <View style={styles.inputContainer}>
           <View style={styles.inputWrapper}>
             <User size={20} color="#0A4D3C" style={styles.inputIcon} />
-            <TextInput
-              label=""
-              placeholder="Enter your full name"
-              mode="flat"
-              value={nameInput}
-              onChangeText={setNameInput}
-              style={styles.input}
-              theme={{ colors: { primary: '#0A4D3C', underlineColor: 'transparent' } }}
-              underlineColor="transparent"
-              activeUnderlineColor="transparent"
-            />
+          <TextInput
+  label=""
+  placeholder="Enter your full name"
+  mode="flat"
+  value={nameInput}
+  onChangeText={setNameInput}
+  cursorColor="#0A4D3C"
+  selectionColor="#0A4D3C"
+  style={styles.input}
+  theme={{
+    colors: {
+      primary: '#0A4D3C',
+      onSurface: '#1E293B',
+      onSurfaceVariant: '#64748B',
+      underlineColor: 'transparent',
+    },
+  }}
+  underlineColor="transparent"
+  activeUnderlineColor="transparent"
+/>
           </View>
 
           <View style={styles.inputWrapper}>
             <User size={20} color="#0A4D3C" style={styles.inputIcon} />
-            <TextInput
-              label=""
-              placeholder="Enter your nick name"
-              mode="flat"
-              value={nickNameInput}
-              onChangeText={setNickNameInput}
-              style={styles.input}
-              theme={{ colors: { primary: '#0A4D3C', underlineColor: 'transparent' } }}
-              underlineColor="transparent"
-              activeUnderlineColor="transparent"
-            />
+          <TextInput
+  label=""
+  placeholder="Enter your nick name"
+  mode="flat"
+  value={nickNameInput}
+  onChangeText={setNickNameInput}
+  cursorColor="#0A4D3C"
+  selectionColor="#0A4D3C"
+  style={styles.input}
+  theme={{
+    colors: {
+      primary: '#0A4D3C',
+      onSurface: '#1E293B',
+      onSurfaceVariant: '#64748B',
+      underlineColor: 'transparent',
+    },
+  }}
+  underlineColor="transparent"
+  activeUnderlineColor="transparent"
+/>
           </View>
 
           <View style={styles.inputWrapper}>
             <Store size={20} color="#0A4D3C" style={styles.inputIcon} />
-            <TextInput
-              label=""
-              placeholder="Enter your business name"
-              mode="flat"
-              value={businessNameInput}
-              onChangeText={setBusinessNameInput}
-              style={styles.input}
-              theme={{ colors: { primary: '#0A4D3C', underlineColor: 'transparent' } }}
-              underlineColor="transparent"
-              activeUnderlineColor="transparent"
-            />
+          <TextInput
+  label=""
+  placeholder="Enter your business name"
+  mode="flat"
+  value={businessNameInput}
+  onChangeText={setBusinessNameInput}
+  cursorColor="#0A4D3C"
+  selectionColor="#0A4D3C"
+  style={styles.input}
+  theme={{
+    colors: {
+      primary: '#0A4D3C',
+      onSurface: '#1E293B',
+      onSurfaceVariant: '#64748B',
+      underlineColor: 'transparent',
+    },
+  }}
+  underlineColor="transparent"
+  activeUnderlineColor="transparent"
+/>
           </View>
 
           <TouchableOpacity
@@ -548,12 +575,14 @@ const styles = StyleSheet.create({
   inputIcon: {
     marginRight: 10,
   },
-  input: {
-    flex: 1,
-    backgroundColor: 'transparent',
-    fontSize: 16,
-    height: 56,
-  },
+input: {
+  flex: 1,
+  backgroundColor: 'transparent',
+  fontSize: 16,
+  height: 56,
+  color: '#1E293B',
+  paddingHorizontal: 0,
+},
   submitButtonWrapper: {
     marginTop: 8,
     borderRadius: 16,

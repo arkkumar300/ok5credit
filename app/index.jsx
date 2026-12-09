@@ -1,13 +1,21 @@
 import React, { useState, useEffect, useRef } from "react";
-import {View,Text,TouchableOpacity,Image,StyleSheet,StatusBar,Alert,Platform} from "react-native";
-import { useRouter } from "expo-router"; // ← added useURL
-import * as Linking from 'expo-linking'; // Correct import for useURL
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  Image,
+  StyleSheet,
+  StatusBar,
+  Alert,
+  Platform,
+} from "react-native";
+import { useRouter } from "expo-router";
+import * as Linking from "expo-linking";
 import { Wallet, Shield, Zap, ArrowRight } from "lucide-react-native";
 import FirebasePermission from "./components/firebasePermission";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Animatable from "react-native-animatable";
 import * as LocalAuthentication from "expo-local-authentication";
-import { captureReferralCode } from "./components/referral";
 
 export default function SplashScreen() {
   const [showGetStarted, setShowGetStarted] = useState(false);
@@ -15,9 +23,9 @@ export default function SplashScreen() {
   const [isSecurityEnabled, setIsSecurityEnabled] = useState(false);
   const router = useRouter();
   const url = Linking.useURL();
-    const deepLinkHandled = useRef(false); // prevent double handling
+  const deepLinkHandled = useRef(false);
 
-  // ---------- Biometric / security functions (unchanged) ----------
+  // ---------- Biometric / security functions ----------
   const checkBiometricSupport = async () => {
     try {
       const hasHardware = await LocalAuthentication.hasHardwareAsync();
@@ -70,89 +78,48 @@ export default function SplashScreen() {
   const navigateToDashboard = async () => {
     const isSecurityEnabledFlag = await checkSecurityEnabled();
     if (isSecurityEnabledFlag) {
-      // const authSuccess = await authenticateUser();
-      // if (authSuccess) {
-        router.replace("/dashboard");
-      // } else {
-      //   Alert.alert(
-      //     "Authentication Failed",
-      //     "Unable to verify your identity. Please try again.",
-      //     [
-      //       { text: "Try Again", onPress: () => navigateToDashboard() },
-      //       {
-      //         text: "Exit",
-      //         onPress: () => {
-      //           if (Platform.OS === "android") {
-      //             Alert.alert("Exit", "Do you want to exit the app?", [
-      //               { text: "Cancel", style: "cancel" },
-      //               {
-      //                 text: "Exit",
-      //                 onPress: () => require("react-native").BackHandler.exitApp(),
-      //               },
-      //             ]);
-      //           }
-      //         },
-      //         style: "cancel",
-      //       },
-      //     ]
-      //   );
-      // }
+      router.replace("/dashboard");
     } else {
       router.replace("/dashboard");
     }
   };
 
   // ---------- Deep link extraction ----------
-/**
- * Extract the invite code from a deep link URL.
- * Supports:
- *   - https://domain.com/refer?inviteCode=XYZ
- *   - https://domain.com/refer/XYZ
- *   - https://domain.com/LoginScreen?inviteCode=XYZ
- *   - aquacredit://LoginScreen?inviteCode=XYZ
- */
-const extractInviteCodeFromURL = (incomingUrl) => {
-  if (!incomingUrl) return null;
+  const extractInviteCodeFromURL = (incomingUrl) => {
+    if (!incomingUrl) return null;
 
-  try {
-    // Use the URL constructor to parse the URL properly
-    const url = new URL(incomingUrl);
-    
-    // 1. First, check the query parameter "inviteCode"
-    const inviteCodeParam = url.searchParams.get('inviteCode');
-    if (inviteCodeParam) return inviteCodeParam;
+    try {
+      const parsedUrl = new URL(incomingUrl);
+      const inviteCodeParam = parsedUrl.searchParams.get("inviteCode");
+      if (inviteCodeParam) return inviteCodeParam;
 
-    // 2. If no query param, check the path segments (e.g., /refer/XYZ)
-    const pathSegments = url.pathname.split('/').filter(seg => seg.length > 0);
-    // If the last segment looks like a code (and not a screen name like "LoginScreen")
-    if (pathSegments.length > 0) {
-      const lastSegment = pathSegments[pathSegments.length - 1];
-      // Avoid matching screen names like "LoginScreen", "RegisterScreen"
-      if (!lastSegment.match(/Screen$/i) && lastSegment.length > 3) {
-        return lastSegment;
+      const pathSegments = parsedUrl.pathname.split("/").filter((seg) => seg.length > 0);
+      if (pathSegments.length > 0) {
+        const lastSegment = pathSegments[pathSegments.length - 1];
+        if (!lastSegment.match(/Screen$/i) && lastSegment.length > 3) {
+          return lastSegment;
+        }
       }
+      return null;
+    } catch (error) {
+      if (incomingUrl.includes("://")) {
+        const [scheme, rest] = incomingUrl.split("://");
+        const [hostAndPath, query] = rest.split("?");
+        if (query) {
+          const params = new URLSearchParams(query);
+          const inviteCode = params.get("inviteCode");
+          if (inviteCode) return inviteCode;
+        }
+        const pathParts = hostAndPath.split("/");
+        const lastPart = pathParts[pathParts.length - 1];
+        if (lastPart && !lastPart.match(/Screen$/i) && lastPart.length > 3) {
+          return lastPart;
+        }
+      }
+      return null;
     }
-    return null;
-  } catch (error) {
-    // Fallback for custom schemes like "aquacredit://..."
-    if (incomingUrl.includes('://')) {
-      const [scheme, rest] = incomingUrl.split('://');
-      const [hostAndPath, query] = rest.split('?');
-      if (query) {
-        const params = new URLSearchParams(query);
-        const inviteCode = params.get('inviteCode');
-        if (inviteCode) return inviteCode;
-      }
-      // Check if the path itself (without query) is a code
-      const pathParts = hostAndPath.split('/');
-      const lastPart = pathParts[pathParts.length - 1];
-      if (lastPart && !lastPart.match(/Screen$/i) && lastPart.length > 3) {
-        return lastPart;
-      }
-    }
-    return null;
-  }
-};
+  };
+
   // ---------- Initial setup ----------
   useEffect(() => {
     const getToken = async () => {
@@ -164,18 +131,15 @@ const extractInviteCodeFromURL = (incomingUrl) => {
     checkSecurityEnabled();
   }, []);
 
-  // ---------- Navigation logic (handles deep link first) ----------
+  // ---------- Navigation logic ----------
   useEffect(() => {
     const timer = setTimeout(async () => {
-      // Avoid double handling if deep link was already processed
       if (deepLinkHandled.current) return;
 
-      // 1. Check for deep link invite code
       const inviteCode = extractInviteCodeFromURL(url);
 
       if (inviteCode) {
         deepLinkHandled.current = true;
-        // Navigate directly to LoginScreen with the invite code
         router.push({
           pathname: "/login",
           params: { inviteCode },
@@ -183,7 +147,6 @@ const extractInviteCodeFromURL = (incomingUrl) => {
         return;
       }
 
-      // 2. No deep link – proceed with normal auth flow
       const isLogin = await AsyncStorage.getItem("isLogin");
       if (isLogin === "true") {
         await navigateToDashboard();
@@ -193,13 +156,8 @@ const extractInviteCodeFromURL = (incomingUrl) => {
     }, 3000);
 
     return () => clearTimeout(timer);
-  }, [url]); // re-run if the deep link URL changes (e.g., app already open)
+  }, [url]);
 
-  //referal link
-  // useEffect(()=>{
-  //  const refererCode= captureReferralCode();
-  // })
-  
   const handleGetStarted = async () => {
     const isLogin = await AsyncStorage.getItem("isLogin");
     if (isLogin === "true") {
@@ -209,21 +167,9 @@ const extractInviteCodeFromURL = (incomingUrl) => {
     }
   };
 
-  // (Optional security toggle – you can keep or remove)
-  const toggleSecurity = async (enabled) => {
-    try {
-      await AsyncStorage.setItem("isSecurityEnabled", enabled.toString());
-      setIsSecurityEnabled(enabled);
-      console.log(`Security ${enabled ? "enabled" : "disabled"}`);
-    } catch (error) {
-      console.error("Error toggling security:", error);
-    }
-  };
-
-  // ---------- UI (unchanged) ----------
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#0A4D3C" />
+      <StatusBar barStyle="light-content" backgroundColor="#071E16" />
 
       {isAuthenticating && (
         <View style={styles.overlay}>
@@ -242,19 +188,18 @@ const extractInviteCodeFromURL = (incomingUrl) => {
       )}
 
       <View style={styles.content}>
+        {/* --- Logo Section --- */}
         <Animatable.View
           animation="fadeInDown"
           duration={1000}
           style={styles.logoSection}
         >
           <View style={styles.logoContainer}>
-            <View style={styles.logoBackground}>
-              <Image
-                source={require("../assets/images/aqualogo.png")}
-                style={styles.logoImage}
-                resizeMode="contain"
-              />
-            </View>
+            <Image
+              source={require("../assets/images/aqualogo.png")}
+              style={styles.logoImage}
+              resizeMode="contain"
+            />
           </View>
           <Animatable.Text
             animation="fadeInUp"
@@ -272,14 +217,15 @@ const extractInviteCodeFromURL = (incomingUrl) => {
           </Animatable.Text>
         </Animatable.View>
 
+        {/* --- Features Section --- */}
         <Animatable.View
           animation="fadeInUp"
           delay={800}
           style={styles.featuresSection}
         >
           <View style={styles.featureItem}>
-            <View style={[styles.featureIcon, { backgroundColor: "#10B981" }]}>
-              <Wallet size={22} color="#FFFFFF" />
+            <View style={styles.featureIconWrapper}>
+              <Wallet size={28} color="#10B981" strokeWidth={2.5} />
             </View>
             <View style={styles.featureTextContainer}>
               <Text style={styles.featureTitle}>Digital Khata</Text>
@@ -288,9 +234,10 @@ const extractInviteCodeFromURL = (incomingUrl) => {
               </Text>
             </View>
           </View>
+
           <View style={styles.featureItem}>
-            <View style={[styles.featureIcon, { backgroundColor: "#10B981" }]}>
-              <Zap size={22} color="#FFFFFF" />
+            <View style={styles.featureIconWrapper}>
+              <Zap size={28} color="#10B981" strokeWidth={2.5} />
             </View>
             <View style={styles.featureTextContainer}>
               <Text style={styles.featureTitle}>Instant Updates</Text>
@@ -299,9 +246,10 @@ const extractInviteCodeFromURL = (incomingUrl) => {
               </Text>
             </View>
           </View>
+
           <View style={styles.featureItem}>
-            <View style={[styles.featureIcon, { backgroundColor: "#10B981" }]}>
-              <Shield size={22} color="#FFFFFF" />
+            <View style={styles.featureIconWrapper}>
+              <Shield size={28} color="#10B981" strokeWidth={2.5} />
             </View>
             <View style={styles.featureTextContainer}>
               <Text style={styles.featureTitle}>Secure & Private</Text>
@@ -312,18 +260,19 @@ const extractInviteCodeFromURL = (incomingUrl) => {
           </View>
         </Animatable.View>
 
+        {/* --- Button Section --- */}
         <Animatable.View
           animation="fadeInUp"
           delay={1100}
           style={styles.buttonSection}
         >
           <TouchableOpacity
-            activeOpacity={0.9}
+            activeOpacity={0.85}
             onPress={handleGetStarted}
             style={styles.getStartedButton}
           >
             <Text style={styles.buttonText}>Get Started</Text>
-            <ArrowRight size={22} color="#FFFFFF" />
+            <ArrowRight size={24} color="#FFFFFF" />
           </TouchableOpacity>
           <Text style={styles.footerText}>
             Trusted by 10,000+ businesses
@@ -343,109 +292,121 @@ const extractInviteCodeFromURL = (incomingUrl) => {
   );
 }
 
-// Styles (unchanged, same as your original)
+// ---------- PREMIUM STYLES ----------
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#0A4D3C" },
+  container: {
+    flex: 1,
+    backgroundColor: "#071E16",
+    overflow: "hidden",
+  },
   content: {
     flex: 1,
     justifyContent: "space-between",
     paddingHorizontal: 24,
     paddingTop: 60,
-    paddingBottom: 40,
+    paddingBottom: 50,
+    zIndex: 1,
   },
-  logoSection: { alignItems: "center" },
-  logoContainer: {
-    marginBottom: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.2,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  logoBackground: {
-    width: 120,
-    height: 120,
-    borderRadius: 60,
-    backgroundColor: "#FFFFFF",
-    justifyContent: "center",
+  logoSection: {
     alignItems: "center",
-    borderWidth: 3,
-    borderColor: "#10B981",
   },
-  logoImage: { width: 70, height: 70 },
+  logoContainer: {
+    marginBottom: 20,
+    shadowColor: "#10B981",
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 0.4,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  logoImage: {
+    width: 150, // Increased logo size
+    height: 150, // Increased logo size
+  },
   appName: {
-    fontSize: 40,
+    fontSize: 38,
     fontWeight: "800",
     color: "#FFFFFF",
-    letterSpacing: 1,
+    letterSpacing: 1.5,
     marginBottom: 8,
     textAlign: "center",
   },
   tagline: {
-    fontSize: 16,
-    color: "rgba(255,255,255,0.8)",
+    fontSize: 15,
+    color: "rgba(255,255,255,0.6)",
     fontWeight: "500",
     letterSpacing: 0.5,
     textAlign: "center",
   },
-  featuresSection: { marginVertical: 20 },
+  featuresSection: {
+    marginVertical: 30,
+    width: "100%",
+    backgroundColor: "rgba(255, 255, 255, 0.03)",
+    borderRadius: 24,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.05)",
+  },
   featureItem: {
     flexDirection: "row",
     alignItems: "center",
-    marginBottom: 20,
-    backgroundColor: "rgba(16,185,129,0.1)",
-    padding: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: "rgba(16,185,129,0.2)",
+    marginBottom: 24,
   },
-  featureIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  featureIconWrapper: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: "rgba(16, 185, 129, 0.15)",
     justifyContent: "center",
     alignItems: "center",
     marginRight: 16,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 4,
+    borderWidth: 1,
+    borderColor: "rgba(16, 185, 129, 0.3)",
   },
-  featureTextContainer: { flex: 1 },
+  featureTextContainer: {
+    flex: 1,
+    justifyContent: "center",
+  },
   featureTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: "700",
     color: "#FFFFFF",
     marginBottom: 4,
+    letterSpacing: 0.3,
   },
-  featureDesc: { fontSize: 14, color: "rgba(255,255,255,0.7)" },
-  buttonSection: { alignItems: "center" },
+  featureDesc: {
+    fontSize: 13,
+    color: "rgba(255,255,255,0.55)",
+    lineHeight: 18,
+  },
+  buttonSection: {
+    alignItems: "center",
+    width: "100%",
+  },
   getStartedButton: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     backgroundColor: "#10B981",
-    paddingVertical: 16,
-    paddingHorizontal: 40,
-    borderRadius: 30,
-    width: "80%",
+    paddingVertical: 18,
+    borderRadius: 50, // Changed back to pill/round shape
+    width: "100%",
     marginBottom: 20,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
-    shadowRadius: 8,
-    elevation: 5,
+    shadowColor: "#10B981",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    elevation: 8,
   },
   buttonText: {
     fontSize: 18,
     fontWeight: "700",
     color: "#FFFFFF",
     marginRight: 10,
+    letterSpacing: 0.5,
   },
   footerText: {
-    fontSize: 14,
-    color: "rgba(255,255,255,0.6)",
+    fontSize: 13,
+    color: "rgba(255,255,255,0.4)",
     fontWeight: "500",
     textAlign: "center",
   },
@@ -454,42 +415,55 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    height: 4,
-    backgroundColor: "rgba(255,255,255,0.1)",
+    height: 3,
+    backgroundColor: "rgba(255,255,255,0.05)",
   },
-  loadingBar: { width: "30%", height: "100%", borderRadius: 2 },
+  loadingBar: {
+    width: "30%",
+    height: "100%",
+    borderRadius: 2,
+  },
   overlay: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: "rgba(0,0,0,0.7)",
+    backgroundColor: "rgba(7, 30, 22, 0.85)",
     justifyContent: "center",
     alignItems: "center",
     zIndex: 1000,
   },
   overlayContent: {
     backgroundColor: "#FFFFFF",
-    padding: 20,
-    borderRadius: 12,
+    padding: 24,
+    borderRadius: 20,
     alignItems: "center",
     minWidth: 200,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 20,
+    elevation: 10,
   },
   loadingSpinner: {
     width: 40,
     height: 40,
     justifyContent: "center",
     alignItems: "center",
-    marginBottom: 12,
+    marginBottom: 16,
   },
   spinnerInner: {
-    width: 30,
-    height: 30,
+    width: 32,
+    height: 32,
     borderWidth: 3,
     borderColor: "#10B981",
     borderTopColor: "transparent",
-    borderRadius: 15,
+    borderRadius: 16,
   },
-  overlayText: { fontSize: 16, color: "#0A4D3C", fontWeight: "600" },
+  overlayText: {
+    fontSize: 16,
+    color: "#0A4D3C",
+    fontWeight: "700",
+  },
 });

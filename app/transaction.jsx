@@ -14,11 +14,14 @@ import { sendTransaction } from '../hooks/sendSMS';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Animatable from 'react-native-animatable';
 import Modal from 'react-native-modal';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const { width } = Dimensions.get('window');
 
 export default function TransactionScreen() {
+
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { mobile, transactionType, transaction_for, id, personName, isSubscribe_user, transaction_limit, userAmountStatus, transactionAmount } = useLocalSearchParams();
   const [amount, setAmount] = useState(Number(transactionAmount) || "")
   const [note, setNote] = useState('');
@@ -748,7 +751,14 @@ export default function TransactionScreen() {
       </KeyboardAvoidingView>
 
       {/* Calculator - Refined */}
-      <View style={styles.calculatorContainer}>
+     <View
+  style={[
+    styles.calculatorContainer,
+    {
+      bottom: insets.bottom,
+    },
+  ]}
+>
         <View style={styles.calculatorRow}>
           {['1', '2', '3'].map((num) => (
             <TouchableOpacity
@@ -996,6 +1006,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#F1F5F9',
     backgroundColor: '#FFFFFF',
+    marginTop: 30,
+    justifyContent: 'space-between',
   },
   backButton: {
     width: 36,
@@ -1063,10 +1075,11 @@ const styles = StyleSheet.create({
   scrollView: {
     flex: 1,
   },
-  scrollContent: {
-    padding: 16,
-    paddingBottom: 250,
-  },
+scrollContent: {
+  paddingHorizontal: 16,
+  paddingTop: 12,
+  paddingBottom: 280,
+},
   limitCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1332,17 +1345,19 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#FFFFFF',
   },
-  calculatorContainer: {
-    backgroundColor: '#FFFFFF',
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-  },
+calculatorContainer: {
+  backgroundColor: '#FFFFFF',
+  paddingHorizontal: 12,
+  paddingTop: 10,
+  paddingBottom: 8,
+  borderTopWidth: 1,
+  borderTopColor: '#F1F5F9',
+  position: 'absolute',
+  left: 0,
+  right: 0,
+  elevation: 10,
+  zIndex: 100,
+},
   calculatorRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

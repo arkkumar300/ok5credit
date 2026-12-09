@@ -1,8 +1,17 @@
-// ProfileScreen.js
 
 import React, { useState, useEffect, useCallback } from 'react';
-import {View,Text,TextInput,SafeAreaView,StyleSheet,ScrollView,TouchableOpacity,Modal,Alert,ActivityIndicator,KeyboardAvoidingView,Platform,StatusBar} from 'react-native';
-import {User,Phone,Mail,MapPin,Delete,ChevronRight,ArrowLeft,Camera,Check,X as XIcon,TrendingUp,Wallet} from 'lucide-react-native';
+import {
+  View, Text, TextInput, SafeAreaView, StyleSheet, ScrollView,
+  TouchableOpacity, Modal, Alert, ActivityIndicator,
+  KeyboardAvoidingView, Platform, StatusBar,
+} from 'react-native';
+
+import {
+  User, Phone, Mail, MapPin, Delete, ChevronRight,
+  ArrowLeft, Camera, Check, X as XIcon, TrendingUp, Wallet,
+  Award,
+} from 'lucide-react-native';
+
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { Avatar } from 'react-native-paper';
 import * as ImagePicker from 'expo-image-picker';
@@ -15,9 +24,7 @@ import { useFocusEffect } from '@react-navigation/native';
 const COLORS = {
   primary: '#0A4D3C',
   primaryLight: '#1B6B50',
-  primaryDark: '#064332',
   secondary: '#059669',
-  accent: '#F59E0B',
   background: '#F8F9FA',
   white: '#FFFFFF',
   black: '#1E293B',
@@ -26,16 +33,32 @@ const COLORS = {
   lighterGray: '#F1F5F9',
   error: '#DC2626',
   success: '#059669',
-  warning: '#F59E0B',
   border: '#F1F5F9',
-  cardBg: '#FFFFFF',
   textPrimary: '#1E293B',
   textSecondary: '#64748B',
   textMuted: '#94A3B8',
 };
 
+// Same colors as Dashboard
+const getStageColor = (stage) => {
+  switch (stage) {
+    case 'stage1': return '#F97316';
+    case 'stage2': return '#EA580C';
+    case 'stage3': return '#DC2626';
+    case 'stage4': return '#991B1B';
+    default: return '#64748B';
+  }
+};
+
 const DEFAULT_AVATAR =
   'https://images.pexels.com/photos/3785079/pexels-photo-3785079.jpeg?auto=compress&cs=tinysrgb&w=400&h=400';
+
+const STAGES = [
+  { key: 'stage1', label: 'In Time' },
+  { key: 'stage2', label: 'Moderate Delay' },
+  { key: 'stage3', label: 'More Delay' },
+  { key: 'stage4', label: 'Defaulted' },
+];
 
 const ProfileScreen = () => {
   const router = useRouter();
@@ -43,22 +66,54 @@ const ProfileScreen = () => {
 
   const [activeModal, setActiveModal] = useState(null);
   const [profile, setProfile] = useState(null);
-  const [transactions, setTransactions] = useState([]);
   const [imageUri, setImageUri] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
-  const isCustomer = profileType === 'customer';
-  const endpoint = isCustomer ? `/customers/${ID}` : `/supplier/${ID}`;
+  // Defaulter summary
+  const [defaulterSummary, setDefaulterSummary] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(false);
 
-  useFocusEffect(
-    useCallback(() => {
-      if (profile?.photo) {
-        getSignedUrl(profile.photo).then(setImageUri);
+  const isCustomer = profileType === 'customer';
+
+  const endpoint = isCustomer
+    ? `/customers/${ID}`
+    : `/supplier/${ID}`;
+
+  // Customer and supplier defaulter endpoints
+  const defaulterEndpoint = isCustomer
+    ? `/transactions/defaulters/customer/${ID}`
+    : `/transactions/defaulters/supplier/${ID}`;
+
+  // ---------- Fetch Defaulter Summary ----------
+  const fetchDefaulterSummary = useCallback(async () => {
+    try {
+      setSummaryLoading(true);
+
+      const userData = await AsyncStorage.getItem('userData');
+      if (!userData) return;
+
+      const parsedUser = JSON.parse(userData);
+      const { id: userId, owner_user_id: ownerId } = parsedUser;
+
+      const response = await ApiService.get(defaulterEndpoint, {
+        params: { userId, ownerId },
+      });
+
+      if (response?.data?.success) {
+        const data = response.data.data;
+        setDefaulterSummary(data?.defaulter_summary || null);
+      } else {
+        setDefaulterSummary(null);
       }
-    }, [profile?.photo, getSignedUrl])
-  );
+    } catch (err) {
+      console.error('Defaulter summary error:', err);
+      setDefaulterSummary(null);
+    } finally {
+      setSummaryLoading(false);
+    }
+  }, [defaulterEndpoint]);
 
   // ---------- Fetch Profile ----------
   const fetchProfile = useCallback(async () => {
@@ -68,26 +123,33 @@ const ProfileScreen = () => {
 
       const userData = await AsyncStorage.getItem('userData');
       const parsedUser = userData ? JSON.parse(userData) : null;
+
       if (!parsedUser?.id) {
         throw new Error('User session not found');
       }
 
       const { id: userId, owner_user_id: ownerId } = parsedUser;
-      const response = await ApiService.post(endpoint, { userId, ownerId });
+
+      const response = await ApiService.post(endpoint, {
+        userId,
+        ownerId,
+      });
+
       const data = response?.data ?? {};
-
       const profileData = isCustomer ? data?.customer : data?.supplier;
-      setProfile(profileData || null);
-      setTransactions(data?.transactions || []);
 
-      // Resolve the photo path to a signed URL for display
-      const photoPath = profileData?.photo;
-      if (photoPath) {
-        const signedUrl = await getSignedUrl(photoPath);
+      setProfile(profileData || null);
+
+      if (profileData?.photo) {
+        const signedUrl = await getSignedUrl(profileData.photo);
         setImageUri(signedUrl);
       } else {
         setImageUri(null);
       }
+
+      // Fetch overdue count and stage breakdown
+      fetchDefaulterSummary();
+
     } catch (err) {
       console.error('Fetch error:', err);
       setError('Failed to load profile data');
@@ -95,11 +157,23 @@ const ProfileScreen = () => {
     } finally {
       setLoading(false);
     }
-  }, [endpoint, isCustomer, getSignedUrl]);
+  }, [endpoint, isCustomer, fetchDefaulterSummary]);
 
   useEffect(() => {
-    if (ID && profileType) fetchProfile();
+    if (ID && profileType) {
+      fetchProfile();
+    }
   }, [ID, profileType, fetchProfile]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (profile?.photo) {
+        getSignedUrl(profile.photo)
+          .then(setImageUri)
+          .catch(err => console.error('Photo URL error:', err));
+      }
+    }, [profile?.photo])
+  );
 
   // ---------- Update Profile ----------
   const updateProfile = async (payload) => {
@@ -108,6 +182,7 @@ const ProfileScreen = () => {
 
       const userData = await AsyncStorage.getItem('userData');
       const parsedUser = JSON.parse(userData);
+
       const { id: userId, owner_user_id: ownerId } = parsedUser;
 
       const response = await ApiService.put(endpoint, {
@@ -125,7 +200,6 @@ const ProfileScreen = () => {
       if (updatedData) {
         setProfile(updatedData);
 
-        // If a new photo path was saved, fetch a fresh signed URL
         if (payload.photo) {
           const signedUrl = await getSignedUrl(payload.photo);
           setImageUri(signedUrl);
@@ -146,10 +220,14 @@ const ProfileScreen = () => {
   const handleImagePick = async (type) => {
     try {
       if (type === 'camera') {
-        let permissionResult = await ImagePicker.getCameraPermissionsAsync();
+        let permissionResult =
+          await ImagePicker.getCameraPermissionsAsync();
+
         if (permissionResult.status !== 'granted') {
-          permissionResult = await ImagePicker.requestCameraPermissionsAsync();
+          permissionResult =
+            await ImagePicker.requestCameraPermissionsAsync();
         }
+
         if (permissionResult.status !== 'granted') {
           Alert.alert(
             'Permission Required',
@@ -160,7 +238,9 @@ const ProfileScreen = () => {
       }
 
       if (type === 'gallery') {
-        const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+        const { status } =
+          await ImagePicker.requestMediaLibraryPermissionsAsync();
+
         if (status !== 'granted') {
           Alert.alert(
             'Permission Required',
@@ -177,25 +257,20 @@ const ProfileScreen = () => {
         quality: 0.5,
       };
 
-      let result;
-      if (type === 'camera') {
-        result = await ImagePicker.launchCameraAsync(options);
-      } else {
-        result = await ImagePicker.launchImageLibraryAsync(options);
-      }
+      const result = type === 'camera'
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync(options);
 
       if (result.canceled || !result.assets?.[0]?.uri) return;
 
       const localUri = result.assets[0].uri;
-
-      // Optimistically show the local image while upload happens
       setImageUri(localUri);
 
-      // Upload image
       const fileName = localUri.split('/').pop();
       const fileType = fileName.split('.').pop();
 
       const formData = new FormData();
+
       formData.append('file', {
         uri: localUri,
         name: fileName,
@@ -206,17 +281,18 @@ const ProfileScreen = () => {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
 
-      // Backend now returns a file path/key instead of a full URL
       const fileInfo = uploadResponse?.data?.file_info;
+
       const filePath =
-        fileInfo?.url ||      // preferred: S3/MinIO key
-        fileInfo?.path ||      // preferred: S3/MinIO key
-        fileInfo?.key ||       // alternative key name
-        fileInfo?.filename;    // legacy fallback
+        fileInfo?.url ||
+        fileInfo?.path ||
+        fileInfo?.key ||
+        fileInfo?.filename;
 
-      if (!filePath) throw new Error('Upload did not return a file path');
+      if (!filePath) {
+        throw new Error('Upload did not return a file path');
+      }
 
-      // Save the PATH to the profile (not the URL)
       const updated = await updateProfile({ photo: filePath });
 
       if (updated) {
@@ -224,16 +300,16 @@ const ProfileScreen = () => {
       }
     } catch (err) {
       console.error('Image pick error:', err);
+
       if (
-        err.message.includes('ActivityNotFoundException') ||
-        err.message.includes('No Activity found')
+        err.message?.includes('ActivityNotFoundException') ||
+        err.message?.includes('No Activity found')
       ) {
         Alert.alert(
           'Camera Not Available',
-          'The emulator or device does not have a camera app installed. Please use a physical device or install a camera app on the emulator.'
+          'Please use a physical device or install a camera app on the emulator.'
         );
       } else {
-        console.log("error::",err)
         Alert.alert('Error', 'Failed to process image. Please try again.');
       }
     }
@@ -280,17 +356,25 @@ const ProfileScreen = () => {
     return (
       <View style={styles.errorContainer}>
         <Text style={styles.errorText}>{error}</Text>
-        <TouchableOpacity style={styles.retryButton} onPress={fetchProfile}>
+        <TouchableOpacity
+          style={styles.retryButton}
+          onPress={fetchProfile}
+        >
           <Text style={styles.retryButtonText}>Retry</Text>
         </TouchableOpacity>
       </View>
     );
   }
 
-  // ---------- UI ----------
+  const overdueCount = Number(defaulterSummary?.overdue_count || 0);
+  const totalAmount = Math.abs(Number(profile?.total_amount || 0));
+
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
+      <StatusBar
+        barStyle="light-content"
+        backgroundColor={COLORS.primary}
+      />
 
       <LinearGradient
         colors={[COLORS.primary, COLORS.primaryLight]}
@@ -313,7 +397,7 @@ const ProfileScreen = () => {
                 {profile?.name || 'Profile'}
               </Text>
               <Text style={styles.headerSubtitle}>
-                {isCustomer ? 'Customer Detailsss' : 'Supplier Details'}
+                {isCustomer ? 'Customer Details' : 'Supplier Details'}
               </Text>
             </View>
 
@@ -325,7 +409,10 @@ const ProfileScreen = () => {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        
+        
       >
+        {/* Profile Photo */}
         <View style={styles.photoCard}>
           <View style={styles.avatarContainer}>
             <Avatar.Image
@@ -333,6 +420,7 @@ const ProfileScreen = () => {
               size={100}
               style={styles.avatar}
             />
+
             <TouchableOpacity
               style={styles.cameraButton}
               onPress={showImageOptions}
@@ -341,7 +429,9 @@ const ProfileScreen = () => {
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.profileName}>{profile?.name || 'No Name'}</Text>
+          <Text style={styles.profileName}>
+            {profile?.name || 'No Name'}
+          </Text>
 
           <View style={styles.profileTypeBadge}>
             <Text style={styles.profileTypeText}>
@@ -350,36 +440,99 @@ const ProfileScreen = () => {
           </View>
         </View>
 
-        <View style={styles.statsContainer}>
-          <View style={styles.statCard}>
-            <View
-              style={[
-                styles.statIconContainer,
-                { backgroundColor: 'rgba(10,77,60,0.1)' },
-              ]}
-            >
-              <Wallet size={20} color={COLORS.primary} />
-            </View>
-            <Text style={styles.statNumber}>{transactions?.length || 0}</Text>
-            <Text style={styles.statLabel}>Transactions</Text>
+        {/* Stats: Overdue Count and Total Amount */}
+       {/* Overdue Count */}
+<View style={styles.statsContainer}>
+  <View style={styles.overdueCard}>
+    <View style={styles.overdueIcon}>
+      <Wallet size={22} color="#DC2626" />
+    </View>
+
+    {summaryLoading ? (
+      <ActivityIndicator size="small" color={COLORS.primary} />
+    ) : (
+      <Text style={styles.statNumber}>
+        {overdueCount}
+      </Text>
+    )}
+
+    <Text style={styles.statLabel}>Overdue Count</Text>
+  </View>
+</View>
+
+        {/* Stage Breakdown */}
+        <View style={styles.stageCard}>
+          <View style={styles.stageHeader}>
+            <Award size={20} color={COLORS.primary} />
+            <Text style={styles.stageTitle}>Stage Breakdown</Text>
           </View>
 
-          <View style={styles.statCard}>
-            <View
-              style={[
-                styles.statIconContainer,
-                { backgroundColor: 'rgba(5,150,105,0.1)' },
-              ]}
-            >
-              <TrendingUp size={20} color={COLORS.secondary} />
+          {summaryLoading ? (
+            <View style={styles.stageLoading}>
+              <ActivityIndicator
+                size="small"
+                color={COLORS.primary}
+              />
+              <Text style={styles.stageLoadingText}>
+                Loading stage breakdown...
+              </Text>
             </View>
-            <Text style={styles.statNumber}>
-              ₹{Math.abs(profile?.total_amount || 0).toLocaleString('en-IN')}
-            </Text>
-            <Text style={styles.statLabel}>Total Amount</Text>
-          </View>
+          ) : (
+            STAGES.map((stage) => {
+              const color = getStageColor(stage.key);
+
+              const count = Number(
+                defaulterSummary?.stage_breakdown?.[
+                  `${stage.key}_count`
+                ] || 0
+              );
+
+              return (
+                <View key={stage.key} style={styles.stageItem}>
+                  <View style={styles.stageInfo}>
+                    <View
+                      style={[
+                        styles.stageDot,
+                        { backgroundColor: color },
+                      ]}
+                    />
+                    <Text style={styles.stageName}>
+                      {stage.label}
+                    </Text>
+                  </View>
+
+                  <View
+                    style={[
+                      styles.stageBar,
+                      { backgroundColor: `${color}20` },
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.stageBarFill,
+                        {
+                          width: `${Math.min(count * 25, 100)}%`,
+                          backgroundColor: color,
+                        },
+                      ]}
+                    />
+                  </View>
+
+                  <Text
+                    style={[
+                      styles.stageCount,
+                      { color },
+                    ]}
+                  >
+                    {count}
+                  </Text>
+                </View>
+              );
+            })
+          )}
         </View>
 
+        {/* Profile Information */}
         <View style={styles.infoCard}>
           <ProfileItem
             icon={User}
@@ -429,6 +582,7 @@ const ProfileScreen = () => {
             >
               <Delete size={20} color={COLORS.error} />
             </View>
+
             <View style={styles.textContainer}>
               <Text style={[styles.label, { color: COLORS.error }]}>
                 Delete Profile
@@ -437,11 +591,13 @@ const ProfileScreen = () => {
                 Remove this {profileType} permanently
               </Text>
             </View>
+
             <ChevronRight size={16} color={COLORS.gray} />
           </TouchableOpacity>
         </View>
       </ScrollView>
 
+      {/* Edit Modals */}
       <EditModal
         visible={activeModal === 'name'}
         onClose={() => setActiveModal(null)}
@@ -504,8 +660,14 @@ const ProfileScreen = () => {
   );
 };
 
-// ---------- ProfileItem ----------
-const ProfileItem = ({ icon: Icon, label, value, onPress, multiline }) => (
+// ---------- Profile Item ----------
+const ProfileItem = ({
+  icon: Icon,
+  label,
+  value,
+  onPress,
+  multiline,
+}) => (
   <TouchableOpacity
     style={styles.item}
     onPress={onPress}
@@ -515,20 +677,27 @@ const ProfileItem = ({ icon: Icon, label, value, onPress, multiline }) => (
     <View style={styles.iconContainer}>
       <Icon size={18} color={COLORS.primary} />
     </View>
+
     <View style={styles.textContainer}>
       <Text style={styles.label}>{label}</Text>
       <Text
-        style={[styles.value, multiline && styles.multilineValue]}
+        style={[
+          styles.value,
+          multiline && styles.multilineValue,
+        ]}
         numberOfLines={multiline ? 3 : 1}
       >
         {value}
       </Text>
     </View>
-    {onPress && <ChevronRight size={16} color={COLORS.gray} />}
+
+    {onPress && (
+      <ChevronRight size={16} color={COLORS.gray} />
+    )}
   </TouchableOpacity>
 );
 
-// ---------- EditModal ----------
+// ---------- Edit Modal ----------
 const EditModal = ({
   visible,
   onClose,
@@ -545,17 +714,21 @@ const EditModal = ({
   const [inputValue, setInputValue] = useState(value || '');
 
   useEffect(() => {
-    if (visible) setInputValue(value || '');
+    if (visible) {
+      setInputValue(value || '');
+    }
   }, [value, visible]);
 
   const handleSave = async () => {
     const trimmed = inputValue.trim();
+
     if (!trimmed) {
       Alert.alert('Error', 'Please enter a value');
       return;
     }
 
     const result = await onSave({ [field]: trimmed });
+
     if (result) {
       Alert.alert('Success', 'Profile updated successfully!');
       onClose();
@@ -578,16 +751,24 @@ const EditModal = ({
           activeOpacity={1}
           onPress={onClose}
         />
+
         <View style={styles.modalContent}>
           <View style={styles.modalHeader}>
             <Text style={styles.modalTitle}>{title}</Text>
-            <TouchableOpacity onPress={onClose} style={styles.modalCloseButton}>
+
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.modalCloseButton}
+            >
               <XIcon size={20} color={COLORS.gray} />
             </TouchableOpacity>
           </View>
 
           <TextInput
-            style={[styles.modalInput, multiline && styles.modalTextArea]}
+            style={[
+              styles.modalInput,
+              multiline && styles.modalTextArea,
+            ]}
             value={inputValue}
             onChangeText={setInputValue}
             placeholder={placeholder}
@@ -614,7 +795,10 @@ const EditModal = ({
               disabled={saving}
             >
               {saving ? (
-                <ActivityIndicator size="small" color={COLORS.white} />
+                <ActivityIndicator
+                  size="small"
+                  color={COLORS.white}
+                />
               ) : (
                 <>
                   <Check size={16} color={COLORS.white} />
@@ -631,9 +815,15 @@ const EditModal = ({
 
 // ---------- Styles ----------
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+
   headerGradient: {
-    paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
+    paddingTop: Platform.OS === 'android'
+      ? StatusBar.currentHeight
+      : 0,
     borderBottomLeftRadius: 30,
     borderBottomRightRadius: 30,
     shadowColor: COLORS.primary,
@@ -642,6 +832,7 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 5,
   },
+
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -649,6 +840,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 16,
   },
+
   backButton: {
     width: 40,
     height: 40,
@@ -657,52 +849,76 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitleContainer: { alignItems: 'center', flex: 1 },
+
+  headerTitleContainer: {
+    alignItems: 'center',
+    flex: 1,
+  },
+
   headerTitle: {
     fontSize: 18,
     fontWeight: '700',
     color: COLORS.white,
     letterSpacing: 0.5,
   },
+
   headerSubtitle: {
     fontSize: 11,
     color: 'rgba(255,255,255,0.8)',
     marginTop: 2,
   },
-  headerRight: { width: 40 },
+
+  headerRight: {
+    width: 40,
+  },
+
   loadingContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: COLORS.background,
   },
+
   loadingText: {
     marginTop: 12,
     fontSize: 14,
     color: COLORS.textSecondary,
   },
+
   errorContainer: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
   },
+
   errorText: {
     fontSize: 15,
     color: COLORS.error,
     textAlign: 'center',
     marginBottom: 16,
   },
+
   retryButton: {
     backgroundColor: COLORS.primary,
     paddingHorizontal: 24,
     paddingVertical: 12,
     borderRadius: 25,
   },
-  retryButtonText: { color: COLORS.white, fontSize: 15, fontWeight: '600' },
-  scrollContent: { padding: 16 },
+
+  retryButtonText: {
+    color: COLORS.white,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+
+  scrollContent: {
+    padding: 16,
+    paddingBottom: 60,
+  },
+
   photoCard: {
-    backgroundColor: COLORS.cardBg,
+    backgroundColor: COLORS.white,
     borderRadius: 24,
     padding: 24,
     alignItems: 'center',
@@ -715,12 +931,18 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     elevation: 2,
   },
-  avatarContainer: { position: 'relative', marginBottom: 16 },
+
+  avatarContainer: {
+    position: 'relative',
+    marginBottom: 16,
+  },
+
   avatar: {
     backgroundColor: COLORS.lighterGray,
     borderWidth: 3,
     borderColor: COLORS.white,
   },
+
   cameraButton: {
     position: 'absolute',
     bottom: 0,
@@ -735,39 +957,47 @@ const styles = StyleSheet.create({
     borderColor: COLORS.white,
     elevation: 3,
   },
+
   profileName: {
     fontSize: 22,
     fontWeight: '700',
     color: COLORS.textPrimary,
     marginBottom: 8,
   },
+
   profileTypeBadge: {
     backgroundColor: 'rgba(10,77,60,0.1)',
     paddingHorizontal: 16,
     paddingVertical: 6,
     borderRadius: 20,
   },
+
   profileTypeText: {
     fontSize: 13,
     color: COLORS.primary,
     fontWeight: '600',
   },
+
   statsContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 12,
     marginBottom: 16,
   },
+
   statCard: {
     flex: 1,
-    backgroundColor: COLORS.cardBg,
+    backgroundColor: COLORS.white,
     borderRadius: 20,
     padding: 16,
     alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 135,
     borderWidth: 1,
     borderColor: COLORS.border,
     elevation: 2,
   },
+
   statIconContainer: {
     width: 44,
     height: 44,
@@ -776,21 +1006,112 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: 10,
   },
+
   statNumber: {
     fontSize: 20,
     fontWeight: '700',
     color: COLORS.textPrimary,
     marginBottom: 4,
   },
-  statLabel: { fontSize: 11, color: COLORS.textSecondary, fontWeight: '500' },
+
+  statLabel: {
+    fontSize: 11,
+    color: COLORS.textSecondary,
+    fontWeight: '500',
+  },
+
+  // Stage Breakdown
+  stageCard: {
+    backgroundColor: COLORS.white,
+    borderRadius: 20,
+    padding: 18,
+    marginBottom: 16,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    elevation: 2,
+  },
+
+  stageHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 18,
+  },
+
+  stageTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: COLORS.primary,
+  },
+
+  stageLoading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 18,
+    gap: 10,
+  },
+
+  stageLoadingText: {
+    color: COLORS.textSecondary,
+    fontSize: 13,
+  },
+
+  stageItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 14,
+  },
+
+  stageInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    width: 125,
+    gap: 6,
+  },
+
+  stageDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+  },
+
+  stageName: {
+    fontSize: 12,
+    color: COLORS.textPrimary,
+    fontWeight: '500',
+  },
+
+  stageBar: {
+    flex: 1,
+    height: 9,
+    borderRadius: 5,
+    marginHorizontal: 8,
+    overflow: 'hidden',
+  },
+
+  stageBarFill: {
+    height: '100%',
+    borderRadius: 5,
+  },
+
+  stageCount: {
+    width: 30,
+    fontSize: 13,
+    fontWeight: '700',
+    textAlign: 'right',
+  },
+
+  // Profile information
   infoCard: {
-    backgroundColor: COLORS.cardBg,
+    backgroundColor: COLORS.white,
     borderRadius: 20,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: COLORS.border,
     elevation: 2,
   },
+
   item: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -798,7 +1119,11 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
-  deleteItem: { borderBottomWidth: 0 },
+
+  deleteItem: {
+    borderBottomWidth: 0,
+  },
+
   iconContainer: {
     width: 38,
     height: 38,
@@ -808,7 +1133,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: 12,
   },
-  textContainer: { flex: 1 },
+
+  textContainer: {
+    flex: 1,
+  },
+
   label: {
     fontSize: 11,
     color: COLORS.textSecondary,
@@ -817,11 +1146,29 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  value: { fontSize: 15, color: COLORS.textPrimary, fontWeight: '600' },
-  multilineValue: { lineHeight: 20 },
-  subtitle: { fontSize: 11, color: COLORS.textMuted, marginTop: 2 },
 
-  modalContainer: { flex: 1, justifyContent: 'flex-end' },
+  value: {
+    fontSize: 15,
+    color: COLORS.textPrimary,
+    fontWeight: '600',
+  },
+
+  multilineValue: {
+    lineHeight: 20,
+  },
+
+  subtitle: {
+    fontSize: 11,
+    color: COLORS.textMuted,
+    marginTop: 2,
+  },
+
+  // Edit modal
+  modalContainer: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+
   modalOverlay: {
     position: 'absolute',
     top: 0,
@@ -830,6 +1177,7 @@ const styles = StyleSheet.create({
     bottom: 0,
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
   },
+
   modalContent: {
     backgroundColor: COLORS.white,
     borderTopLeftRadius: 30,
@@ -837,13 +1185,20 @@ const styles = StyleSheet.create({
     padding: 24,
     minHeight: 280,
   },
+
   modalHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 24,
   },
-  modalTitle: { fontSize: 18, fontWeight: '700', color: COLORS.primary },
+
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+
   modalCloseButton: {
     width: 38,
     height: 38,
@@ -852,6 +1207,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+
   modalInput: {
     borderWidth: 1,
     borderColor: COLORS.border,
@@ -863,8 +1219,17 @@ const styles = StyleSheet.create({
     minHeight: 56,
     backgroundColor: COLORS.background,
   },
-  modalTextArea: { minHeight: 100, textAlignVertical: 'top' },
-  modalActions: { flexDirection: 'row', gap: 12 },
+
+  modalTextArea: {
+    minHeight: 100,
+    textAlignVertical: 'top',
+  },
+
+  modalActions: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+
   modalButton: {
     flex: 1,
     flexDirection: 'row',
@@ -874,18 +1239,53 @@ const styles = StyleSheet.create({
     borderRadius: 25,
     gap: 6,
   },
+
   cancelButton: {
     backgroundColor: COLORS.background,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  saveButton: { backgroundColor: COLORS.primary },
+
+  saveButton: {
+    backgroundColor: COLORS.primary,
+  },
+
   cancelButtonText: {
     color: COLORS.textSecondary,
     fontSize: 15,
     fontWeight: '600',
   },
-  saveButtonText: { color: COLORS.white, fontSize: 15, fontWeight: '600' },
+
+  saveButtonText: {
+    color: COLORS.white,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+
+  statsContainer: {
+  marginBottom: 16,
+},
+
+overdueCard: {
+  backgroundColor: COLORS.white,
+  borderRadius: 20,
+  padding: 18,
+  alignItems: 'center',
+  justifyContent: 'center',
+  borderWidth: 1,
+  borderColor: COLORS.border,
+  elevation: 2,
+},
+
+overdueIcon: {
+  width: 46,
+  height: 46,
+  borderRadius: 23,
+  backgroundColor: 'rgba(220,38,38,0.1)',
+  justifyContent: 'center',
+  alignItems: 'center',
+  marginBottom: 10,
+},
 });
 
 export default ProfileScreen;

@@ -1,9 +1,10 @@
 // CustomerStatementScreen.js
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useIsFocused } from '@react-navigation/native';
 import { View, Text, StyleSheet, SafeAreaView, FlatList, TouchableOpacity, ScrollView, StatusBar, Dimensions, Alert, Platform } from 'react-native';
 import { Appbar, DataTable, ActivityIndicator, Divider } from 'react-native-paper';
-import { ArrowDown, ArrowLeft, ArrowUp, Download, Share2, Calendar, Filter, User, IndianRupee, TrendingUp, TrendingDown, X } from 'lucide-react-native';
+import { ArrowDown, ArrowLeft, ArrowUp, Download, Share2, Calendar, Filter, User, IndianRupee, TrendingUp, TrendingDown, X, ChevronRight } from 'lucide-react-native';
 import handleCustomerLedgerPDF from './components/customerLedgerPDF';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -40,11 +41,16 @@ export default function CustomerLedger() {
     const [tempStartDate, setTempStartDate] = useState(new Date(moment().subtract(30, 'days').toDate()));
     const [tempEndDate, setTempEndDate] = useState(new Date());
 
-    const { personId, personName, roleType } = useLocalSearchParams();
+    const { personId, personName, roleType, detailSource } = useLocalSearchParams();
+    const isFocused = useIsFocused();
+    const hasLoaded = useRef(false);
 
+    // Reload after returning from transaction details (edit/delete).
     useEffect(() => {
-        fetchData();
-    }, []);
+        if (isFocused) {
+            fetchData(hasLoaded.current);
+        }
+    }, [isFocused]);
 
     const formatDate = (isoDate) => {
         const date = new Date(isoDate);
@@ -59,7 +65,7 @@ export default function CustomerLedger() {
         return type === 'you_got' ? 'debit' : 'credit'; // Payment = debit, Credit = credit
     };
 
-    const fetchData = async () => {
+    const fetchData = async (preserveFilter = false) => {
         const userDetails = await AsyncStorage.getItem("userData");
         setLoading(true);
 
@@ -85,6 +91,7 @@ export default function CustomerLedger() {
                 fullDate: tx.transaction_date,
                 type: mapTransactionType(tx.transaction_type),
                 amount: parseFloat(tx.amount),
+                originalTransaction: tx,
             }));
             const totalYouGave = JSON.parse(json).transactions
                 .filter(tx => tx.transaction_type === 'you_gave')
@@ -102,11 +109,23 @@ export default function CustomerLedger() {
             setTotalPaymentCount(countYouGot)
             setTotalCredit(totalYouGave);
             setTotalCreditCount(countYouGave);
-            setFilteredData(parsedTransactions);
+            // Keep the active date filter when returning from details.
+            const keepDateFilter = preserveFilter && activeFilter !== 'overall';
+            if (keepDateFilter) {
+                const start = moment(fromDateRange, 'DD MMM, YYYY').startOf('day');
+                const end = moment(toDateRange, 'DD MMM, YYYY').endOf('day');
+                setFilteredData(parsedTransactions.filter(tx => {
+                    const date = moment(tx.fullDate);
+                    return date.isSameOrAfter(start) && date.isSameOrBefore(end);
+                }));
+            } else {
+                setFilteredData(parsedTransactions);
+            }
             setAllTransactions(parsedTransactions);
+            hasLoaded.current = true;
 
             // Update date range based on transactions
-            if (parsedTransactions.length > 0) {
+            if (!keepDateFilter && parsedTransactions.length > 0) {
                 const oldestDate = moment.min(parsedTransactions.map(t => moment(t.fullDate)));
                 const latestDate = moment.max(parsedTransactions.map(t => moment(t.fullDate)));
                 setFromDateRange(oldestDate.format('DD MMM, YYYY'));
@@ -239,8 +258,32 @@ export default function CustomerLedger() {
 
     const router = useRouter();
 
+    const handleTransactionPress = (item) => {
+        if (!item.originalTransaction) {
+            Alert.alert('Error', 'Transaction details not available');
+            return;
+        }
+
+        router.push({
+            pathname: detailSource === 'employee'
+                ? '/employeeCustomerSupplierTransactionDetails'
+                : '/transactionDetails',
+            params: {
+                transactionDetails: JSON.stringify(item.originalTransaction),
+                mobile: String(customer?.mobile ?? ''),
+                Name: String(personName ?? customer?.name ?? ''),
+            },
+        });
+    };
+
     const renderItem = ({ item }) => (
-        <View style={styles.transactionRow}>
+        <TouchableOpacity
+            style={styles.transactionRow}
+            onPress={() => handleTransactionPress(item)}
+            activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={`View transaction ${item.id}, ${item.date}, rupees ${item.amount}`}
+        >
             <View style={styles.dateCell}>
                 <View style={styles.dateBadge}>
                     <Text style={styles.dateText}>{item.date}</Text>
@@ -268,7 +311,8 @@ export default function CustomerLedger() {
                     </View>
                 )}
             </View>
-        </View>
+            <ChevronRight size={16} color="#64748B" style={styles.transactionChevron} />
+        </TouchableOpacity>
     );
 
     return (
@@ -435,6 +479,7 @@ export default function CustomerLedger() {
                 <Text style={[styles.tableHeaderCell, styles.dateHeader]}>Date</Text>
                 <Text style={[styles.tableHeaderCell, styles.amountHeader]}>Payment (↓)</Text>
                 <Text style={[styles.tableHeaderCell, styles.amountHeader]}>Credit (↑)</Text>
+                <View style={styles.transactionChevronSpace} />
             </View>
 
             <Divider style={styles.tableDivider} />
@@ -876,6 +921,12 @@ const styles = StyleSheet.create({
         borderBottomColor: '#F1F5F9',
         alignItems: 'center',
         backgroundColor: '#FFFFFF',
+    },
+    transactionChevron: {
+        marginLeft: 6,
+    },
+    transactionChevronSpace: {
+        width: 22,
     },
     dateCell: {
         width: 80,

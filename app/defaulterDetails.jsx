@@ -108,10 +108,10 @@ export default function DefaulterDetails() {
   const getStageText = (stage) => {
     if (!stage) return 'No Stage';
     switch (stage) {
-      case 'stage1': return 'Stage 1 - Initial Reminder';
-      case 'stage2': return 'Stage 2 - Follow Up';
-      case 'stage3': return 'Stage 3 - Final Notice';
-      case 'stage4': return 'Stage 4 - Legal Action';
+  case 'stage1': return 'Stage 1 - In Time';
+    case 'stage2': return 'Stage 2 - Moderate Delay';
+    case 'stage3': return 'Stage 3 - More Delay';
+    case 'stage4': return 'Stage 4 - Defaulted';
       default: return stage;
     }
   };
@@ -202,6 +202,7 @@ export default function DefaulterDetails() {
 
       <ScrollView
         style={styles.scrollView}
+          contentContainerStyle={{ paddingBottom: 40 }}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -355,7 +356,7 @@ export default function DefaulterDetails() {
                   <View style={styles.stageItem}>
                     <View style={styles.stageInfo}>
                       <View style={[styles.stageDot, { backgroundColor: '#F97316' }]} />
-                      <Text style={styles.stageName}>Stage 1</Text>
+                     <Text style={styles.stageName}>In Time</Text>
                     </View>
                     <View style={styles.stageBar}>
                       <View
@@ -376,7 +377,7 @@ export default function DefaulterDetails() {
                   <View style={styles.stageItem}>
                     <View style={styles.stageInfo}>
                       <View style={[styles.stageDot, { backgroundColor: '#EA580C' }]} />
-                      <Text style={styles.stageName}>Stage 2</Text>
+                     <Text style={styles.stageName}>Moderate Delay</Text>
                     </View>
                     <View style={styles.stageBar}>
                       <View
@@ -397,7 +398,7 @@ export default function DefaulterDetails() {
                   <View style={styles.stageItem}>
                     <View style={styles.stageInfo}>
                       <View style={[styles.stageDot, { backgroundColor: '#DC2626' }]} />
-                      <Text style={styles.stageName}>Stage 3</Text>
+                  <Text style={styles.stageName}>More Delay</Text>
                     </View>
                     <View style={styles.stageBar}>
                       <View
@@ -418,7 +419,7 @@ export default function DefaulterDetails() {
                   <View style={styles.stageItem}>
                     <View style={styles.stageInfo}>
                       <View style={[styles.stageDot, { backgroundColor: '#991B1B' }]} />
-                      <Text style={styles.stageName}>Stage 4</Text>
+                     <Text style={styles.stageName}>Defaulted</Text>
                     </View>
                     <View style={styles.stageBar}>
                       <View
@@ -552,6 +553,7 @@ const styles = StyleSheet.create({
   },
   scrollView: {
     flex: 1,
+     paddingBottom: 30,
   },
   statusBanner: {
     flexDirection: 'row',

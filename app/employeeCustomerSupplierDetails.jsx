@@ -532,6 +532,7 @@ Your current balance is ₹${balance} ${balanceType}`;
                     personId: personId,
                     personName: personName,
                     roleType: 'CUSTOMER',
+                    detailSource: 'employee',
                   },
                 })
               }

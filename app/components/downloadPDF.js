@@ -1,3 +1,4 @@
+
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
@@ -23,7 +24,7 @@ const exportDataAsPDF = async (data, fileName) => {
     const userDetails = response?.data;
 
     if (!userDetails) {
-      Alert.alert("User details not found");
+      Alert.alert('User details not found');
       return;
     }
 
@@ -40,11 +41,18 @@ const exportDataAsPDF = async (data, fileName) => {
 
     /* =======================
        TABLE HEADERS & ROWS
+       ONLY REQUIRED FIELDS
     ======================= */
-    const excludedKeys = ['initial', 'color'];
+    const tableHeaders = [
+      'ID',
+      'Name',
+      'Nick Name',
+      'Mobile',
+      'Current Balance',
+      'Due Date',
+    ];
 
-    const tableHeaders = Object.keys(data[0])
-      .filter(key => !excludedKeys.includes(key))
+    const tableHeaderHTML = tableHeaders
       .map(key => `<th>${key}</th>`)
       .join('');
 
@@ -52,10 +60,12 @@ const exportDataAsPDF = async (data, fileName) => {
       .map(row => {
         return `
           <tr>
-            ${Object.entries(row)
-            .filter(([key]) => !excludedKeys.includes(key))
-            .map(([_, val]) => `<td>${val ?? ''}</td>`)
-            .join('')}
+            <td>${row.id ?? ''}</td>
+            <td>${row.Name ?? row.name ?? ''}</td>
+            <td>${row.nickName ?? ''}</td>
+            <td>${row.mobile ?? ''}</td>
+            <td>${row.currentBalance ?? ''}</td>
+            <td>${row.dueDate ?? ''}</td>
           </tr>
         `;
       })
@@ -69,120 +79,235 @@ const exportDataAsPDF = async (data, fileName) => {
       <head>
         <meta charset="utf-8" />
         <style>
+          * {
+            box-sizing: border-box;
+          }
+
           body {
             font-family: Arial, sans-serif;
             margin: 20px;
-            color: #000;
+            color: #1e293b;
+            background: #ffffff;
           }
 
           .header {
-            text-align: center;
             margin-bottom: 12px;
           }
 
+          .header-table {
+            width: 100%;
+            border-collapse: collapse;
+          }
+
+          .header-table td {
+            border: none;
+            vertical-align: middle;
+          }
+
           .logo {
-            width: 80px;
-            margin-bottom: 6px;
+            width: 70px;
+            height: 70px;
+            object-fit: contain;
           }
 
           .company-name {
-            font-size: 20px;
+            font-size: 22px;
             font-weight: bold;
+            color: #0f172a;
           }
 
           .company-meta {
-            font-size: 12px;
-            margin-top: 4px;
-            line-height: 1.4;
+            font-size: 11px;
+            margin-top: 5px;
+            line-height: 1.5;
+            color: #64748b;
           }
 
           .separator {
-            border-top: 2px solid #000;
+            border-top: 2px solid #1e293b;
             margin: 15px 0;
           }
 
           .invoice-info {
             width: 100%;
-            font-size: 12px;
-            margin-bottom: 12px;
+            font-size: 11px;
+            margin-bottom: 15px;
+            border-collapse: collapse;
           }
 
           .invoice-info td {
-            padding: 4px 0;
+            padding: 6px 0;
+            border: none;
+            color: #475569;
+          }
+
+          .report-title {
+            text-align: center;
+            font-size: 20px;
+            font-weight: bold;
+            color: #0f172a;
+            margin: 18px 0;
+          }
+
+          .summary {
+            width: 100%;
+            margin-bottom: 15px;
+            border-collapse: collapse;
+          }
+
+          .summary td {
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            padding: 12px;
+            text-align: center;
+          }
+
+          .summary-label {
+            font-size: 10px;
+            color: #64748b;
+            margin-bottom: 5px;
+          }
+
+          .summary-value {
+            font-size: 18px;
+            font-weight: bold;
+            color: #0f172a;
           }
 
           table.data-table {
             width: 100%;
             border-collapse: collapse;
-            font-size: 12px;
+            font-size: 10px;
           }
 
           table.data-table th,
           table.data-table td {
-            border: 1px solid #ddd;
-            padding: 8px;
+            border: 1px solid #e2e8f0;
+            padding: 8px 6px;
             text-align: ${isRTL ? 'right' : 'left'};
           }
 
           table.data-table th {
-            background-color: #f2f2f2;
+            background-color: #1e293b;
+            color: #ffffff;
             font-weight: bold;
+            padding: 10px 6px;
+          }
+
+          table.data-table tr:nth-child(even) td {
+            background-color: #f8fafc;
+          }
+
+          .balance {
+            font-weight: bold;
+            color: #0f172a;
+          }
+
+          .footer {
+            margin-top: 20px;
+            border-top: 1px solid #e2e8f0;
+            padding-top: 10px;
+            text-align: center;
+            font-size: 9px;
+            color: #94a3b8;
+          }
+
+          @page {
+            margin: 20px;
           }
         </style>
       </head>
 
       <body>
+
         <!-- HEADER -->
         <div class="header">
-<tr>
-    <!-- LOGO (LEFT) -->
-    <td style="width:25%; text-align:left; vertical-align:top;">
-      ${companyLogo
-        ? `<img src="${companyLogo}" style="width:70px;" />`
-        : ''
-      }
-    </td>
+          <table class="header-table">
+            <tr>
+              <!-- LOGO -->
+              <td style="width:20%; text-align:left;">
+                ${
+                  companyLogo
+                    ? `<img src="${companyLogo}" class="logo" />`
+                    : ''
+                }
+              </td>
 
-    <!-- COMPANY INFO (CENTER) -->
-    <td style="width:50%; text-align:center; vertical-align:top;">
-      <div style="font-size:20px;font-weight:bold;">
-        ${companyName}
-      </div>
+              <!-- COMPANY INFO -->
+              <td style="width:60%; text-align:center;">
+                <div class="company-name">
+                  ${companyName}
+                </div>
 
-      <div style="font-size:12px;line-height:1.4;margin-top:4px;">
-        ${companyAddress ? `${companyAddress}<br/>` : ''}
-        ${gstNumber ? `GST: ${gstNumber}` : ''}
-      </div>
-    </td>
+                <div class="company-meta">
+                  ${companyAddress ? `${companyAddress}<br/>` : ''}
+                  ${gstNumber ? `GST: ${gstNumber}` : ''}
+                </div>
+              </td>
 
-    <!-- EMPTY (RIGHT – FOR BALANCE) -->
-    <td style="width:25%;"></td>
-  </tr>
+              <!-- EMPTY SPACE -->
+              <td style="width:20%;"></td>
+            </tr>
+          </table>
+        </div>
+
         <div class="separator"></div>
 
-        <!-- INVOICE INFO -->
+        <!-- REPORT INFORMATION -->
         <table class="invoice-info">
           <tr>
-            <td><strong>Invoice No:</strong> ${invoiceNumber}</td>
+            <td>
+              <strong>Report No:</strong> ${invoiceNumber}
+            </td>
+
             <td style="text-align:${isRTL ? 'left' : 'right'}">
               <strong>Date:</strong> ${invoiceDate}
             </td>
           </tr>
         </table>
 
-        <h3 style="text-align:center;margin-bottom:10px;">
+        <!-- REPORT TITLE -->
+        <h3 class="report-title">
           ${fileName}
         </h3>
+
+        <!-- SUMMARY -->
+        <table class="summary">
+          <tr>
+            <td>
+              <div class="summary-label">TOTAL RECORDS</div>
+              <div class="summary-value">${data.length}</div>
+            </td>
+
+            <td>
+              <div class="summary-label">TOTAL CURRENT BALANCE</div>
+              <div class="summary-value">
+                ₹ ${data.reduce((total, row) => total + (Number(row.currentBalance) || 0), 0).toLocaleString('en-IN')}
+              </div>
+            </td>
+          </tr>
+        </table>
 
         <!-- DATA TABLE -->
         <table class="data-table">
           <thead>
-            <tr>${tableHeaders}</tr>
+            <tr>
+              ${tableHeaderHTML}
+            </tr>
           </thead>
+
           <tbody>
             ${tableRows}
           </tbody>
         </table>
+
+        <!-- FOOTER -->
+        <div class="footer">
+          Generated by ${companyName}
+          <br/>
+          Thank you for your business.
+        </div>
+
       </body>
     </html>
     `;
@@ -195,6 +320,7 @@ const exportDataAsPDF = async (data, fileName) => {
     await Sharing.shareAsync(uri, {
       mimeType: 'application/pdf',
       dialogTitle: `Share ${fileName}.pdf`,
+      UTI: 'com.adobe.pdf',
     });
 
   } catch (error) {

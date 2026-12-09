@@ -15,6 +15,7 @@ import Modal from 'react-native-modal';
 import { AuthContext } from './components/AuthContext';
 import { useSubscription } from './components/checkSubscription';
 import getSignedUrl from './components/signedURL';
+import getStageColor from './components/defaulterColor'; // Imported to match dashboard logic
 
 // Function to format date for section headers (WhatsApp style)
 const formatSectionDate = (date) => {
@@ -403,7 +404,7 @@ const SectionHeader = ({ title }) => (
 
 export default function CustomerDetails() {
   const router = useRouter();
-  const { personName, personType, personId } = useLocalSearchParams();
+  const { personName, personType, personId, defaulter_stage } = useLocalSearchParams();
 
   const [customer, setCustomer] = useState(null);
   const [transactions, setTransactions] = useState([]);
@@ -419,6 +420,16 @@ export default function CustomerDetails() {
   const viewShotRef = useRef(null);
   const [userDetails, setUserDetails] = useState(null);
   const { subscription, isLoading, checkSubscription } = useSubscription();
+
+  // Determine header color based on defaulter stage
+  const headerColor = useMemo(() => {
+    // If defaulter_stage is passed from dashboard, use it. Otherwise check customer data.
+    const stage = defaulter_stage || customer?.defaulter_stage;
+    if (stage) {
+      return getStageColor(stage);
+    }
+    return '#0A4D3C'; // Default premium green
+  }, [defaulter_stage, customer]);
 
   const fetchCustomer = useCallback(async () => {
     try {
@@ -554,8 +565,6 @@ Your current balance is ₹${balance} ${balanceType}`;
       },
     });
   };
-
-
 
   const handleAddTransaction = useCallback(
     (transactionType) => {
@@ -751,10 +760,10 @@ Your current balance is ₹${balance} ${balanceType}`;
 
   return (
     <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#0A4D3C" />
+      <StatusBar barStyle="light-content" backgroundColor={headerColor} />
 
-      {/* Premium Header */}
-      <View style={styles.headerSolid}>
+      {/* Premium Header with Dynamic Color */}
+      <View style={[styles.headerSolid, { backgroundColor: headerColor }]}>
         <View style={styles.header}>
           <TouchableOpacity
             style={styles.backButton}
@@ -805,7 +814,7 @@ Your current balance is ₹${balance} ${balanceType}`;
         stickySectionHeadersEnabled={false}
       />
 
-      {/* Premium Bottom Section */}
+      {/* Premium Bottom Section with Added Safety Gap */}
       <View style={styles.bottomContainer}>
         <ScrollView
           horizontal
@@ -1043,14 +1052,14 @@ const styles = StyleSheet.create({
     color: '#0A4D3C',
   },
   headerSolid: {
-    backgroundColor: '#0A4D3C',
+    // Background color is now dynamic via inline style
     paddingTop: Platform.OS === 'android' ? 20 : 0,
     paddingBottom: 16,
     borderBottomLeftRadius: 24,
     borderBottomRightRadius: 24,
-    shadowColor: '#0A4D3C',
+    shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
+    shadowOpacity: 0.2,
     shadowRadius: 12,
     elevation: 8,
   },
@@ -1103,7 +1112,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContent: {
-    paddingBottom: 280,
+    paddingBottom: 320, // Increased to prevent overlap with bottom container
     paddingTop: 10,
     paddingHorizontal: 12,
   },
@@ -1117,11 +1126,10 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     borderWidth: 1,
     borderColor: 'rgba(10,77,60,0.2)',
-    width: 120, // Fixed width
+    width: 120, 
     alignItems: 'center',
     justifyContent: 'center',
   },
-
   sectionHeaderText: {
     fontSize: 13,
     fontWeight: '600',
@@ -1129,7 +1137,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     textAlign: 'center',
-    width: '100%', // Take full width of parent
+    width: '100%', 
   },
   transactionWrapper: {
     marginVertical: 4,
@@ -1290,8 +1298,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFFFFF',
     borderTopLeftRadius: 30,
     borderTopRightRadius: 30,
-    paddingVertical: 16,
+    paddingTop: 16,
     paddingHorizontal: 16,
+    paddingBottom: Platform.OS === 'ios' ? 70 : 50, // Added gap for iOS home indicator and Android bottom
     borderWidth: 1,
     borderColor: 'rgba(10,77,60,0.1)',
     shadowColor: '#000',
@@ -1399,6 +1408,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 12,
+    paddingBottom: 10, // Extra safety gap
   },
   receivedButton: {
     flex: 1,

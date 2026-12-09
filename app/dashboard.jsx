@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useContext } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Image, SafeAreaView, ScrollView, BackHandler, Alert, Dimensions, StatusBar } from 'react-native';
 import { useRouter } from 'expo-router';
-import { MoreHorizontal, Users, Search, Filter, TrendingUp, Settings, X, Share, UserPlus, ChevronRight, CheckCircle, Award, Clock, Download, Plus, Home, BarChart3, User, LogOut } from 'lucide-react-native';
+import { MoreHorizontal, Users, Search, Filter, TrendingUp, Settings, X, Share, UserPlus, ChevronRight, CheckCircle, Award, Clock, Download, Plus, Home, BarChart3, User, LogOut, Package } from 'lucide-react-native';
 import Modal from 'react-native-modal';
 import { Appbar, Avatar } from 'react-native-paper';
 import ApiService from './components/ApiServices';
@@ -15,6 +15,7 @@ import { AuthContext } from './components/AuthContext';
 import getStageColor from './components/defaulterColor';
 import { LinearGradient } from 'expo-linear-gradient';
 import * as Animatable from 'react-native-animatable';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const { width } = Dimensions.get('window');
 
@@ -30,6 +31,8 @@ const NAME = ['A-Z', 'Z-A'];
 const DEFAULTERS = ['ASE', 'DEC'];
 
 export default function DashboardScreen() {
+    const insets = useSafeAreaInsets();
+  const bottomNavHeight = 60 + insets.bottom;
   const [activeTab, setActiveTab] = useState('Customer');
   const [netBalance, setNetBalance] = useState(0);
   const [customers, setCustomers] = useState([]);
@@ -356,11 +359,16 @@ export default function DashboardScreen() {
         </SafeAreaView>
       </LinearGradient>
 
-      <ScrollView
-        style={styles.scrollView}
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.scrollContent}
-      >
+    <ScrollView
+  style={styles.scrollView}
+  showsVerticalScrollIndicator={false}
+  contentContainerStyle={[
+    styles.scrollContent,
+    {
+      paddingBottom: bottomNavHeight + 120,
+    },
+  ]}
+>
         {/* Welcome Section */}
         <View style={styles.welcomeContainer}>
           <View style={styles.welcomeRow}>
@@ -571,7 +579,13 @@ export default function DashboardScreen() {
 
       {/* Add Button */}
       <TouchableOpacity
-        style={[styles.addButton, { backgroundColor: '#0A4D3C' }]}
+        style={[
+  styles.addButton,
+  {
+    backgroundColor: '#0A4D3C',
+    bottom: bottomNavHeight + 12,
+  },
+]}
         onPress={activeTab === 'Customer' ? handleAddCustomer : handleAddSupplier}
         activeOpacity={0.8}
       >
@@ -649,7 +663,14 @@ export default function DashboardScreen() {
       </Modal>
 
       {/* Bottom Navigation */}
-      <View style={styles.bottomNav}>
+      <View
+  style={[
+    styles.bottomNav,
+    {
+      paddingBottom: Math.max(insets.bottom, 10),
+    },
+  ]}
+>
         <TouchableOpacity style={styles.navItem}>
           <View style={[styles.navIcon, activeTab === 'Home' && styles.navIconActive]}>
             <Home size={18} color={activeTab === 'Home' ? '#FFFFFF' : '#64748B'} />
@@ -676,6 +697,12 @@ export default function DashboardScreen() {
             )}
           </>
         )}
+        <TouchableOpacity style={styles.navItem} onPress={() => router.navigate('/inventory')}>
+          <View style={styles.navIcon}>
+            <Package size={18} color="#64748B" />
+          </View>
+          <Text style={styles.navText}>Inventory</Text>
+        </TouchableOpacity>
         <TouchableOpacity style={styles.navItem} onPress={handleMorePress}>
           <View style={styles.navIcon}>
             <MoreHorizontal size={18} color="#64748B" />
@@ -1070,22 +1097,21 @@ const styles = StyleSheet.create({
   bottomPadding: {
     height: 80,
   },
-  addButton: {
-    position: 'absolute',
-    bottom: 70,
-    right: 16,
-    borderRadius: 25,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 10,
-    paddingHorizontal: 16,
-    gap: 6,
-    shadowColor: '#0A4D3C',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 5,
-  },
+ addButton: {
+  position: 'absolute',
+  right: 16,
+  borderRadius: 25,
+  flexDirection: 'row',
+  alignItems: 'center',
+  paddingVertical: 10,
+  paddingHorizontal: 16,
+  gap: 6,
+  shadowColor: '#0A4D3C',
+  shadowOffset: { width: 0, height: 2 },
+  shadowOpacity: 0.3,
+  shadowRadius: 8,
+  elevation: 5,
+},
   addButtonText: {
     fontSize: 14,
     fontWeight: '600',
@@ -1203,23 +1229,35 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#FFFFFF',
   },
-  bottomNav: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderTopWidth: 1,
-    borderTopColor: '#E2E8F0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 8,
+   bottomNav: {
+  position: 'absolute',
+  left: 0,
+  right: 0,
+  bottom: 0,
+
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-around',
+
+  backgroundColor: '#FFFFFF',
+
+  paddingTop: 8,
+  paddingHorizontal: 12,
+
+  borderTopWidth: 1,
+  borderTopColor: '#E2E8F0',
+
+  shadowColor: '#000',
+  shadowOffset: {
+    width: 0,
+    height: -2,
   },
+  shadowOpacity: 0.05,
+  shadowRadius: 4,
+  elevation: 8,
+
+  zIndex: 100,
+},
   navItem: {
     flex: 1,
     alignItems: 'center',

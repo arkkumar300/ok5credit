@@ -1,492 +1,488 @@
-// billPDF.js
 
 import * as Print from 'expo-print';
-import * as FileSystem from 'expo-file-system';
 
-const billPDF = async (userDetails, customerInfo, bill, items, charges, totalAmount) => {
-  const currentDate = new Date().toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric'
-  });
+const billPDF = async (
+  userDetails,
+  customerInfo,
+  bill,
+  items,
+  charges,
+  totalAmount
+) => {
+  try {
+    // Validate input data
+    items = Array.isArray(items) ? items : [];
+    charges = Array.isArray(charges) ? charges : [];
 
-  // ---------------- ITEMS ----------------
-  const itemsHtml = items.map(item => `
-    <tr>
-      <td style="padding: 10px; border: 1px solid #E2E8F0; color: #1E293B;">${item.name || item.itemName}</td>
-      <td style="padding: 10px; border: 1px solid #E2E8F0; color: #1E293B; text-align: center;">${item.quantity}</td>
-      <td style="padding: 10px; border: 1px solid #E2E8F0; color: #1E293B; text-align: right;">₹${Number(item.price).toFixed(2)}</td>
-      <td style="padding: 10px; border: 1px solid #E2E8F0; color: #1E293B; text-align: right; font-weight: 500;">
-        ₹${(Number(item.price) * Number(item.quantity)).toFixed(2)}
-      </td>
-    </tr>
-  `).join('');
+    const currentDate = new Date().toLocaleDateString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
 
-  // ---------------- EXTRA CHARGES ----------------
-  const chargesHtml = charges.map(item => {
-    const value = item.discountType === "amount"
-      ? `₹ ${item.enteredValue}`
-      : `${item.enteredValue}%`;
-
-    const amountClass = item.type === "charge" ? "charge-positive" : "charge-negative";
-    const sign = item.type === "charge" ? "+" : "-";
-
-    return `
+    // ---------------- ITEMS ----------------
+    const itemsHtml = items.map(item => `
       <tr>
-        <td style="padding: 10px; border: 1px solid #E2E8F0; color: #1E293B; text-transform: capitalize;">${item.type || "-"}</td>
-        <td style="padding: 10px; border: 1px solid #E2E8F0; color: #1E293B;">${item.name}</td>
-        <td style="padding: 10px; border: 1px solid #E2E8F0; color: #1E293B; text-align: center;">
-          <span style="background: ${item.type === "charge" ? '#E8F5E9' : '#FEE2E2'}; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; color: ${item.type === "charge" ? '#0A4D3C' : '#EF4444'};">
-            ${value}
-          </span>
+        <td style="padding: 10px; border: 1px solid #E2E8F0; color: #1E293B;">
+          ${item.name || item.itemName || '-'}
         </td>
-        <td style="padding: 10px; border: 1px solid #E2E8F0; text-align: right; font-weight: 500; color: ${item.type === "charge" ? '#0A4D3C' : '#EF4444'};">
-          ${sign} ₹${parseFloat(item.finalAmount).toFixed(2)}
+        <td style="padding: 10px; border: 1px solid #E2E8F0; color: #1E293B; text-align: center;">
+          ${item.quantity || 0}
+        </td>
+        <td style="padding: 10px; border: 1px solid #E2E8F0; color: #1E293B; text-align: right;">
+          ₹${(Number(item.price) || 0).toFixed(2)}
+        </td>
+        <td style="padding: 10px; border: 1px solid #E2E8F0; color: #1E293B; text-align: right; font-weight: 500;">
+          ₹${((Number(item.price) || 0) * (Number(item.quantity) || 0)).toFixed(2)}
         </td>
       </tr>
-    `;
-  }).join('');
+    `).join('');
 
-  // Calculate subtotals
-  const itemsTotal = items.reduce((sum, item) =>
-    sum + (Number(item.price) * Number(item.quantity)), 0
-  );
+    // ---------------- EXTRA CHARGES ----------------
+    const chargesHtml = charges.map(item => {
+      const value = item.discountType === 'amount'
+        ? `₹ ${item.enteredValue}`
+        : `${item.enteredValue}%`;
 
-  const chargesTotal = charges.reduce((sum, item) => {
-    const amount = parseFloat(item.finalAmount) || 0;
-    return item.type === "charge" ? sum + amount : sum - amount;
-  }, 0);
+      const sign = item.type === 'charge' ? '+' : '-';
 
-  // ---------------- HTML CONTENT ----------------
-  const htmlContent = `
-    <html>
-    <head>
-      <meta charset="UTF-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-      <style>
-        * {
-          margin: 0;
-          padding: 0;
-          box-sizing: border-box;
-        }
+      return `
+        <tr>
+          <td style="padding: 10px; border: 1px solid #E2E8F0; color: #1E293B; text-transform: capitalize;">
+            ${item.type || '-'}
+          </td>
 
-        body {
-          font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-          padding: 30px;
-          background: #F8FAFC;
-          color: #1E293B;
-        }
+          <td style="padding: 10px; border: 1px solid #E2E8F0; color: #1E293B;">
+            ${item.name || '-'}
+          </td>
 
-        .bill-container {
-          max-width: 800px;
-          margin: 0 auto;
-          background: #FFFFFF;
-          border-radius: 16px;
-          box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
-          overflow: hidden;
-        }
+          <td style="padding: 10px; border: 1px solid #E2E8F0; color: #1E293B; text-align: center;">
+            <span style="
+              background: ${item.type === 'charge' ? '#E8F5E9' : '#FEE2E2'};
+              padding: 4px 8px;
+              border-radius: 4px;
+              font-size: 12px;
+              font-weight: 500;
+              color: ${item.type === 'charge' ? '#0A4D3C' : '#EF4444'};
+            ">
+              ${value}
+            </span>
+          </td>
 
-        .bill-content {
-          padding: 30px;
-        }
+          <td style="
+            padding: 10px;
+            border: 1px solid #E2E8F0;
+            text-align: right;
+            font-weight: 500;
+            color: ${item.type === 'charge' ? '#0A4D3C' : '#EF4444'};
+          ">
+            ${sign} ₹${(parseFloat(item.finalAmount) || 0).toFixed(2)}
+          </td>
+        </tr>
+      `;
+    }).join('');
 
-        .header-section {
-          text-align: center;
-          margin-bottom: 24px;
-          position: relative;
-        }
+    // ---------------- CALCULATIONS ----------------
+    const itemsTotal = items.reduce((sum, item) => {
+      return sum +
+        ((Number(item.price) || 0) * (Number(item.quantity) || 0));
+    }, 0);
 
-        .company-name {
-          color: #0A4D3C;
-          font-size: 32px;
-          font-weight: 800;
-          letter-spacing: -0.5px;
-          margin-bottom: 4px;
-        }
+    const chargesTotal = charges.reduce((sum, item) => {
+      const amount = parseFloat(item.finalAmount) || 0;
 
-        .company-tagline {
-          color: #64748B;
-          font-size: 12px;
-          letter-spacing: 1px;
-          margin-bottom: 16px;
-          text-transform: uppercase;
-        }
+      return item.type === 'charge'
+        ? sum + amount
+        : sum - amount;
+    }, 0);
 
-        .business-name {
-          color: #1E293B;
-          font-size: 20px;
-          font-weight: 600;
-          margin: 16px 0 8px;
-          text-transform: capitalize;
-          padding-top: 16px;
-          border-top: 1px dashed #E2E8F0;
-        }
+    // ---------------- HTML CONTENT ----------------
+    const htmlContent = `
+      <html>
+      <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-        .business-detail {
-          color: #64748B;
-          font-size: 14px;
-          line-height: 1.6;
-          margin-bottom: 4px;
-        }
-
-        .divider {
-          height: 2px;
-          background: linear-gradient(90deg, transparent, #0A4D3C, transparent);
-          margin: 24px 0;
-        }
-
-        .customer-section {
-          background: #F8FAFC;
-          border-radius: 12px;
-          padding: 20px;
-          margin-bottom: 24px;
-          border: 1px solid #E2E8F0;
-        }
-
-        .customer-name {
-          color: #0A4D3C;
-          font-size: 20px;
-          font-weight: 700;
-          margin-bottom: 8px;
-          text-transform: capitalize;
-        }
-
-        .info-row {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-          color: #64748B;
-          font-size: 14px;
-          margin-bottom: 4px;
-        }
-
-        .bill-info {
-          display: flex;
-          justify-content: space-between;
-          background: #F8FAFC;
-          padding: 12px 16px;
-          border-radius: 8px;
-          margin-bottom: 24px;
-          border: 1px solid #E2E8F0;
-        }
-
-        .bill-info-item {
-          display: flex;
-          align-items: center;
-          gap: 8px;
-        }
-
-        .bill-info-label {
-          color: #64748B;
-          font-size: 13px;
-        }
-
-        .bill-info-value {
-          color: #0A4D3C;
-          font-weight: 600;
-          font-size: 14px;
-        }
-
-        .table-title {
-          color: #0A4D3C;
-          font-size: 18px;
-          font-weight: 700;
-          margin-bottom: 16px;
-        }
-
-        table {
-          width: 100%;
-          border-collapse: collapse;
-          margin-bottom: 24px;
-          border-radius: 12px;
-          overflow: hidden;
-          box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1);
-        }
-
-        th {
-          background: #0A4D3C;
-          color: #FFFFFF;
-          font-weight: 600;
-          font-size: 13px;
-          text-transform: uppercase;
-          letter-spacing: 0.5px;
-          padding: 12px 10px;
-          text-align: left;
-        }
-
-        th:first-child {
-          padding-left: 16px;
-        }
-
-        th:last-child {
-          padding-right: 16px;
-        }
-
-        td {
-          padding: 12px 10px;
-          border-bottom: 1px solid #E2E8F0;
-          background: #FFFFFF;
-          font-size: 13px;
-        }
-
-        td:first-child {
-          padding-left: 16px;
-        }
-
-        td:last-child {
-          padding-right: 16px;
-        }
-
-        .amount-cell {
-          font-weight: 500;
-          color: #1E293B;
-        }
-
-        .capitalize {
-          text-transform: capitalize;
-        }
-
-        .summary-section {
-          background: #F8FAFC;
-          border-radius: 12px;
-          padding: 20px;
-          border: 1px solid #E2E8F0;
-        }
-
-        .summary-row {
-          display: flex;
-          justify-content: space-between;
-          padding: 8px 0;
-          border-bottom: 1px dashed #E2E8F0;
-        }
-
-        .summary-row:last-child {
-          border-bottom: none;
-        }
-
-        .summary-label {
-          color: #64748B;
-          font-size: 14px;
-        }
-
-        .summary-value {
-          color: #1E293B;
-          font-weight: 500;
-          font-size: 14px;
-        }
-
-        .total-row {
-          display: flex;
-          justify-content: space-between;
-          padding: 16px 0 8px;
-          border-top: 2px solid #0A4D3C;
-          margin-top: 8px;
-        }
-
-        .total-label {
-          color: #0A4D3C;
-          font-size: 18px;
-          font-weight: 700;
-        }
-
-        .total-value {
-          color: #0A4D3C;
-          font-size: 24px;
-          font-weight: 800;
-        }
-
-        .footer {
-          text-align: center;
-          margin-top: 30px;
-          padding-top: 20px;
-          border-top: 1px solid #E2E8F0;
-          color: #94A3B8;
-          font-size: 12px;
-        }
-
-        .badge {
-          display: inline-block;
-          padding: 4px 8px;
-          border-radius: 4px;
-          font-size: 11px;
-          font-weight: 600;
-        }
-
-        .badge-positive {
-          background: #E8F5E9;
-          color: #0A4D3C;
-        }
-
-        .badge-negative {
-          background: #FEE2E2;
-          color: #EF4444;
-        }
-
-        .charge-positive {
-          color: #0A4D3C;
-        }
-
-        .charge-negative {
-          color: #EF4444;
-        }
-
-        .watermark {
-          position: absolute;
-          top: 50%;
-          left: 50%;
-          transform: translate(-50%, -50%) rotate(-45deg);
-          opacity: 0.03;
-          font-size: 60px;
-          color: #0A4D3C;
-          font-weight: 900;
-          white-space: nowrap;
-          pointer-events: none;
-          z-index: 0;
-        }
-
-        @media print {
-          body {
-            background: white;
+        <style>
+          * {
+            margin: 0;
             padding: 0;
+            box-sizing: border-box;
           }
+
+          body {
+            font-family: Arial, Helvetica, sans-serif;
+            padding: 30px;
+            background: #F8FAFC;
+            color: #1E293B;
+          }
+
           .bill-container {
-            box-shadow: none;
+            max-width: 800px;
+            margin: 0 auto;
+            background: #FFFFFF;
+            border-radius: 16px;
+            overflow: hidden;
           }
-        }
-      </style>
-    </head>
 
-    <body>
-      <div class="bill-container">
-        <div class="bill-content">
-          <!-- WATERMARK -->
-          <div class="watermark">AQUA CREDIT</div>
+          .bill-content {
+            padding: 30px;
+          }
 
-          <!-- COMPANY HEADER -->
-          <div class="header-section">
-            <h1 class="company-name">AQUA CREDIT</h1>
-            <div class="company-tagline">Digital Khata • Smart Business</div>
+          .header-section {
+            text-align: center;
+            margin-bottom: 24px;
+          }
 
-            <!-- BUSINESS DETAILS -->
-            <h2 class="business-name">${userDetails?.name || 'Business Name'}</h2>
-            ${userDetails?.address ? `
-              <div class="business-detail">${(userDetails?.address || "").replace(/\n/g, '<br/>')}</div>
-            ` : ''}
-            <div class="business-detail">📞 ${userDetails?.mobile || 'N/A'}</div>
-          </div>
+          .company-name {
+            color: #0A4D3C;
+            font-size: 32px;
+            font-weight: 800;
+            margin-bottom: 4px;
+          }
 
-          <div class="divider"></div>
+          .company-tagline {
+            color: #64748B;
+            font-size: 12px;
+            letter-spacing: 1px;
+            margin-bottom: 16px;
+            text-transform: uppercase;
+          }
 
-          <!-- CUSTOMER DETAILS -->
-          <div class="customer-section">
-            <h2 class="customer-name">${customerInfo?.name || 'Customer Name'}</h2>
-            ${customerInfo?.address ? `
-              <div class="info-row">📍 ${(customerInfo?.address || "").replace(/\n/g, '<br/>')}</div>
-            ` : ''}
-            <div class="info-row">📞 ${customerInfo?.mobile || 'N/A'}</div>
-          </div>
+          .business-name {
+            color: #1E293B;
+            font-size: 20px;
+            font-weight: 600;
+            margin: 16px 0 8px;
+            text-transform: capitalize;
+            padding-top: 16px;
+            border-top: 1px dashed #E2E8F0;
+          }
 
-          <!-- BILL INFO -->
-          <div class="bill-info">
-            <div class="bill-info-item">
-              <span class="bill-info-label">Bill No:</span>
-              <span class="bill-info-value">${bill || 'N/A'}</span>
+          .business-detail {
+            color: #64748B;
+            font-size: 14px;
+            line-height: 1.6;
+            margin-bottom: 4px;
+          }
+
+          .divider {
+            height: 2px;
+            background: #0A4D3C;
+            margin: 24px 0;
+          }
+
+          .customer-section {
+            background: #F8FAFC;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 24px;
+            border: 1px solid #E2E8F0;
+          }
+
+          .customer-name {
+            color: #0A4D3C;
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            text-transform: capitalize;
+          }
+
+          .info-row {
+            color: #64748B;
+            font-size: 14px;
+            margin-bottom: 4px;
+          }
+
+          .bill-info {
+            display: flex;
+            justify-content: space-between;
+            background: #F8FAFC;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin-bottom: 24px;
+            border: 1px solid #E2E8F0;
+          }
+
+          .bill-info-label {
+            color: #64748B;
+            font-size: 13px;
+          }
+
+          .bill-info-value {
+            color: #0A4D3C;
+            font-weight: 600;
+            font-size: 14px;
+          }
+
+          .table-title {
+            color: #0A4D3C;
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 16px;
+          }
+
+          table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 24px;
+          }
+
+          th {
+            background: #0A4D3C;
+            color: #FFFFFF;
+            font-weight: 600;
+            font-size: 13px;
+            padding: 12px 10px;
+            text-align: left;
+          }
+
+          td {
+            padding: 12px 10px;
+            border-bottom: 1px solid #E2E8F0;
+            background: #FFFFFF;
+            font-size: 13px;
+          }
+
+          .summary-section {
+            background: #F8FAFC;
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid #E2E8F0;
+          }
+
+          .summary-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px dashed #E2E8F0;
+          }
+
+          .summary-label {
+            color: #64748B;
+            font-size: 14px;
+          }
+
+          .summary-value {
+            color: #1E293B;
+            font-weight: 500;
+            font-size: 14px;
+          }
+
+          .total-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 16px 0 8px;
+            border-top: 2px solid #0A4D3C;
+            margin-top: 8px;
+          }
+
+          .total-label {
+            color: #0A4D3C;
+            font-size: 18px;
+            font-weight: 700;
+          }
+
+          .total-value {
+            color: #0A4D3C;
+            font-size: 24px;
+            font-weight: 800;
+          }
+
+          .footer {
+            text-align: center;
+            margin-top: 30px;
+            padding-top: 20px;
+            border-top: 1px solid #E2E8F0;
+            color: #94A3B8;
+            font-size: 12px;
+          }
+
+          @media print {
+            body {
+              background: white;
+              padding: 0;
+            }
+          }
+        </style>
+      </head>
+
+      <body>
+        <div class="bill-container">
+          <div class="bill-content">
+
+            <!-- COMPANY HEADER -->
+            <div class="header-section">
+              <h1 class="company-name">AQUA CREDIT</h1>
+
+              <div class="company-tagline">
+                Digital Khata • Smart Business
+              </div>
+
+              <h2 class="business-name">
+                ${userDetails?.name || 'Business Name'}
+              </h2>
+
+              ${userDetails?.address ? `
+                <div class="business-detail">
+                  ${(userDetails.address || '').replace(/\n/g, '<br/>')}
+                </div>
+              ` : ''}
+
+              <div class="business-detail">
+                📞 ${userDetails?.mobile || 'N/A'}
+              </div>
             </div>
-            <div class="bill-info-item">
-              <span class="bill-info-label">Date:</span>
-              <span class="bill-info-value">${currentDate}</span>
+
+            <div class="divider"></div>
+
+            <!-- CUSTOMER DETAILS -->
+            <div class="customer-section">
+              <h2 class="customer-name">
+                ${customerInfo?.name || 'Customer Name'}
+              </h2>
+
+              ${customerInfo?.address ? `
+                <div class="info-row">
+                  📍 ${(customerInfo.address || '').replace(/\n/g, '<br/>')}
+                </div>
+              ` : ''}
+
+              <div class="info-row">
+                📞 ${customerInfo?.mobile || 'N/A'}
+              </div>
             </div>
-          </div>
 
-          <!-- ITEMS TABLE -->
-          <h3 class="table-title">📦 Items</h3>
-          <table>
-            <thead>
-              <tr>
-                <th style="text-align: left;">Item Name</th>
-                <th style="text-align: center;">Qty</th>
-                <th style="text-align: right;">Rate (₹)</th>
-                <th style="text-align: right;">Total (₹)</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${itemsHtml}
-            </tbody>
-          </table>
+            <!-- BILL INFO -->
+            <div class="bill-info">
+              <div>
+                <span class="bill-info-label">Bill No:</span>
+                <span class="bill-info-value">
+                  ${bill || 'N/A'}
+                </span>
+              </div>
 
-          <!-- CHARGES TABLE -->
-          ${charges.length > 0 ? `
-            <h3 class="table-title" style="margin-top: 30px;">💰 Extra Charges & Discounts</h3>
+              <div>
+                <span class="bill-info-label">Date:</span>
+                <span class="bill-info-value">
+                  ${currentDate}
+                </span>
+              </div>
+            </div>
+
+            <!-- ITEMS TABLE -->
+            <h3 class="table-title">📦 Items</h3>
+
             <table>
               <thead>
                 <tr>
-                  <th style="text-align: left;">Type</th>
-                  <th style="text-align: left;">Name</th>
-                  <th style="text-align: center;">Value</th>
-                  <th style="text-align: right;">Amount (₹)</th>
+                  <th style="text-align: left;">Item Name</th>
+                  <th style="text-align: center;">Qty</th>
+                  <th style="text-align: right;">Rate (₹)</th>
+                  <th style="text-align: right;">Total (₹)</th>
                 </tr>
               </thead>
+
               <tbody>
-                ${chargesHtml}
+                ${itemsHtml}
               </tbody>
             </table>
-          ` : ''}
 
-          <!-- SUMMARY -->
-          <div class="summary-section">
-            <div class="summary-row">
-              <span class="summary-label">Items Subtotal</span>
-              <span class="summary-value">₹ ${itemsTotal.toFixed(2)}</span>
-            </div>
-
+            <!-- EXTRA CHARGES -->
             ${charges.length > 0 ? `
-              <div class="summary-row">
-                <span class="summary-label">Charges & Discounts</span>
-                <span class="summary-value" style="color: ${chargesTotal >= 0 ? '#0A4D3C' : '#EF4444'};">
-                  ${chargesTotal >= 0 ? '+' : ''}₹ ${Math.abs(chargesTotal).toFixed(2)}
-                </span>
-              </div>
+              <h3 class="table-title" style="margin-top: 30px;">
+                💰 Extra Charges & Discounts
+              </h3>
+
+              <table>
+                <thead>
+                  <tr>
+                    <th style="text-align: left;">Type</th>
+                    <th style="text-align: left;">Name</th>
+                    <th style="text-align: center;">Value</th>
+                    <th style="text-align: right;">Amount (₹)</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  ${chargesHtml}
+                </tbody>
+              </table>
             ` : ''}
 
-            <div class="total-row">
-              <span class="total-label">Grand Total</span>
-              <span class="total-value">₹ ${parseFloat(totalAmount).toFixed(2)}</span>
-            </div>
-          </div>
+            <!-- SUMMARY -->
+            <div class="summary-section">
 
-          <!-- FOOTER -->
-          <div class="footer">
-            <p>Thank you for your business!</p>
-            <p style="margin-top: 4px;">This is a computer generated invoice from Aqua Credit</p>
-            <p style="margin-top: 8px; font-size: 10px;">Powered by Aqua Credit • Digital Khata Solution</p>
+              <div class="summary-row">
+                <span class="summary-label">Items Subtotal</span>
+                <span class="summary-value">
+                  ₹ ${itemsTotal.toFixed(2)}
+                </span>
+              </div>
+
+              ${charges.length > 0 ? `
+                <div class="summary-row">
+                  <span class="summary-label">
+                    Charges & Discounts
+                  </span>
+
+                  <span class="summary-value"
+                    style="color: ${chargesTotal >= 0 ? '#0A4D3C' : '#EF4444'};">
+                    ${chargesTotal >= 0 ? '+' : '-'}₹ ${Math.abs(chargesTotal).toFixed(2)}
+                  </span>
+                </div>
+              ` : ''}
+
+              <div class="total-row">
+                <span class="total-label">Grand Total</span>
+
+                <span class="total-value">
+                  ₹ ${(parseFloat(totalAmount) || 0).toFixed(2)}
+                </span>
+              </div>
+
+            </div>
+
+            <!-- FOOTER -->
+            <div class="footer">
+              <p>Thank you for your business!</p>
+
+              <p style="margin-top: 4px;">
+                This is a computer generated invoice from Aqua Credit
+              </p>
+
+              <p style="margin-top: 8px; font-size: 10px;">
+                Powered by Aqua Credit • Digital Khata Solution
+              </p>
+            </div>
+
           </div>
         </div>
-      </div>
-    </body>
-    </html>
-  `;
+      </body>
+      </html>
+    `;
 
-  try {
-    const { uri } = await Print.printToFileAsync({
+    // ---------------- GENERATE PDF ----------------
+    const result = await Print.printToFileAsync({
       html: htmlContent,
-      base64: false, // important for iOS
+      base64: false,
     });
 
-    // Save inside app folder
-    const fileName = `aqua-credit-bill-${Date.now()}.pdf`;
-    const newUri = FileSystem.documentDirectory + fileName;
+    if (!result?.uri) {
+      throw new Error('PDF file was not created.');
+    }
 
-    await FileSystem.moveAsync({ from: uri, to: newUri });
+    const fileName = `aqua-credit-bill-${Date.now()}.pdf`;
 
     return {
-      uri: newUri,
+      uri: result.uri,
       name: fileName,
-      type: "application/pdf",
+      type: 'application/pdf',
     };
 
-  } catch (err) {
-    console.error("PDF generation failed:", err);
-    return null;
+  } catch (error) {
+    console.error('PDF generation failed:', error);
+    throw error;
   }
 };
 

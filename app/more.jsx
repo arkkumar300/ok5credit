@@ -9,11 +9,13 @@ import { AuthContext } from './components/AuthContext';
 import ApiService from './components/ApiServices';
 import RazorpayCheckout from 'react-native-razorpay';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const YOUR_RAZORPAY_KEY_ID = "rzp_test_RfcfxfJ2sIZdao"; // Move to env variable
 
 export default function MoreScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const [userData, setUserData] = useState(null);
   const [initialsLetter, setInitialsLetter] = useState("");
   const [showLogoutModal, setShowLogoutModal] = useState(false);
@@ -582,7 +584,14 @@ export default function MoreScreen() {
       </Modal>
 
       {/* Bottom Navigation */}
-      <View style={styles.bottomNav}>
+     <View
+  style={[
+    styles.bottomNav,
+    {
+      paddingBottom: Math.max(insets.bottom, 10),
+    },
+  ]}
+>
         <TouchableOpacity style={styles.navItem} onPress={() => router.push('/dashboard')}>
           <View style={[styles.navIcon, styles.navIconInactive]}>
             <Home size={18} color="#64748B" />
@@ -608,6 +617,12 @@ export default function MoreScreen() {
             )}
           </>
         )}        
+        <TouchableOpacity style={styles.navItem} onPress={() => router.navigate('/inventory')}>
+          <View style={styles.navIcon}>
+            <Package size={18} color="#64748B" />
+          </View>
+          <Text style={styles.navText}>Inventory</Text>
+        </TouchableOpacity>
         <TouchableOpacity style={styles.navItem}>
           <View style={[styles.navIcon, styles.navIconActive]}>
             <MoreHorizontal size={18} color="#FFFFFF" />
@@ -674,11 +689,11 @@ const styles = StyleSheet.create({
   scrollView: {
     flex: 1,
   },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 100,
-  },
+scrollContent: {
+  paddingHorizontal: 16,
+  paddingTop: 16,
+  paddingBottom: 140,
+},
   welcomeContainer: {
     marginBottom: 16,
   },
@@ -1027,23 +1042,32 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: '#FFFFFF',
   },
-  bottomNav: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    backgroundColor: '#FFFFFF',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(10,77,60,0.1)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 8,
-  },
+bottomNav: {
+  position: 'absolute',
+  left: 0,
+  right: 0,
+  bottom: 0,
+
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'space-around',
+
+  backgroundColor: '#FFFFFF',
+
+  paddingTop: 8,
+  paddingHorizontal: 12,
+
+  borderTopWidth: 1,
+  borderTopColor: 'rgba(10,77,60,0.1)',
+
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: -4 },
+  shadowOpacity: 0.05,
+  shadowRadius: 8,
+  elevation: 8,
+
+  zIndex: 100,
+},
   navItem: {
     flex: 1,
     alignItems: 'center',

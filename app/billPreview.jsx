@@ -47,14 +47,14 @@ export default function BillPreview() {
 
     try {
       /** STEP 1 → Generate PDF */
-      const pdfFile = await billPDF(
-        userDetails,
-        supplierInfo,
-        bill,
-        parsedItems,
-        parsedExtraCharges,
-        totalAmount
-      );
+   const pdfFile = await billPDF(
+  userDetails,
+  supplierInfo,
+  bill,
+  parsedItems,
+  parsedExtraCharges,
+  totalAmount
+);
 
       if (!pdfFile) throw new Error("PDF generation failed");
       setIsGeneratingPDF(false);

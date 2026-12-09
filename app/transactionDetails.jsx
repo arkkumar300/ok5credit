@@ -427,7 +427,8 @@ console.log("ID::",transaction.id)
               <CheckCircle size={18} color="#FFFFFF" />
               <Text style={styles.collectButtonText}>Amount Collected</Text>
             </TouchableOpacity>
-          )}      </View>
+          )}
+      </View>
       {/* Details */}
       <ScrollView
         style={styles.detailsContainer}
@@ -460,7 +461,7 @@ console.log("ID::",transaction.id)
 
         {/* Details Cards */}
         <View style={styles.detailsCard}>
-          {transaction?.bill_id && (
+          {!!transaction?.bill_id && (
             <View style={styles.detailRow}>
               <View style={[styles.detailIcon, { backgroundColor: 'rgba(10,77,60,0.1)' }]}>
                 <FileText size={18} color="#0A4D3C" />

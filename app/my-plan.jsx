@@ -8,6 +8,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import ApiService from './components/ApiServices';
 import moment from "moment";
 import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const YOUR_RAZORPAY_KEY_ID = "rzp_test_RfcfxfJ2sIZdao";
 
@@ -31,6 +32,7 @@ export default function MyPlanScreen() {
   const [eligibilityChecked, setEligibilityChecked] = useState(false);
 
   const router = useRouter();
+  const insets = useSafeAreaInsets();
 
   // Fetch Plans from API
   const fetchPlans = async () => {
@@ -341,32 +343,39 @@ export default function MyPlanScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="light-content" backgroundColor="#0A4D3C" />
 
-      {/* Premium Gradient Header */}
-      <LinearGradient
-        colors={['#0A4D3C', '#0F5E48', '#1A6B55']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.headerGradient}
-      >
-        <SafeAreaView>
-          <View style={styles.header}>
-            <TouchableOpacity
-              style={styles.backButton}
-              onPress={() => router.back()}
-              activeOpacity={0.7}
-            >
-              <ArrowLeft size={20} color="#FFFFFF" />
-            </TouchableOpacity>
+ {/* Premium Header */}
+<LinearGradient
+  colors={['#0A4D3C', '#0A4D3C']}
+  start={{ x: 0, y: 0 }}
+  end={{ x: 1, y: 1 }}
+  style={styles.headerGradient}
+>
+  <View
+    style={[
+      styles.header,
+      {
+        paddingTop: Math.max(insets.top, 10) + 8,
+      },
+    ]}
+  >
+    <TouchableOpacity
+      style={styles.backButton}
+      onPress={() => router.back()}
+      activeOpacity={0.7}
+    >
+      <ArrowLeft size={20} color="#FFFFFF" />
+    </TouchableOpacity>
 
-            <View style={styles.headerTitleContainer}>
-              <Text style={styles.headerTitle}>Choose Your Plan</Text>
-              <Text style={styles.headerSubtitle}>Select the best plan for your business</Text>
-            </View>
+    <View style={styles.headerTitleContainer}>
+      <Text style={styles.headerTitle}>Choose Your Plan</Text>
+      <Text style={styles.headerSubtitle}>
+        Select the best plan for your business
+      </Text>
+    </View>
 
-            <View style={styles.headerRight} />
-          </View>
-        </SafeAreaView>
-      </LinearGradient>
+    <View style={styles.headerRight} />
+  </View>
+</LinearGradient>
 
       <ScrollView
         style={styles.scrollView}
@@ -454,7 +463,14 @@ export default function MyPlanScreen() {
         animationType="slide"
         onRequestClose={() => setShowUserModal(false)}
       >
-        <View style={styles.modalOverlay}>
+      <View
+  style={[
+    styles.modalOverlay,
+    {
+      paddingBottom: Math.max(insets.bottom, 12),
+    },
+  ]}
+>
           <LinearGradient
             colors={['#FFFFFF', '#F8F9FA']}
             start={{ x: 0, y: 0 }}
@@ -474,7 +490,7 @@ export default function MyPlanScreen() {
             {selectedPlanData && (
               <>
                 <View style={styles.userCountSection}>
-                  <Text style={styles.userCountLabel}>How many users need access?</Text>
+                  <Text style={styles.userCountLabel}>No. Of Employees?</Text>
 
                   <View style={styles.userCountControls}>
                     <TouchableOpacity
@@ -538,12 +554,17 @@ export default function MyPlanScreen() {
       </Modal>
 
       {/* Bottom Container - Fixed for Better Visibility */}
-      <LinearGradient
-        colors={['#FFFFFF', '#F8F9FA']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.bottomContainer}
-      >
+   <LinearGradient
+  colors={['#FFFFFF', '#FFFFFF']}
+  start={{ x: 0, y: 0 }}
+  end={{ x: 1, y: 1 }}
+  style={[
+    styles.bottomContainer,
+    {
+      paddingBottom: Math.max(insets.bottom, 12) + 10,
+    },
+  ]}
+>
         {selectedPlanData && (
           <View style={styles.selectedPlanSummary}>
             <View>
@@ -785,21 +806,28 @@ const styles = StyleSheet.create({
     color: '#0A4D3C',
     fontWeight: '600',
   },
-  bottomContainer: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    paddingHorizontal: 20,
-    paddingVertical: 16,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(10,77,60,0.1)',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 8,
-  },
+ bottomContainer: {
+  position: 'absolute',
+  bottom: 0,
+  left: 0,
+  right: 0,
+
+  paddingHorizontal: 20,
+  paddingTop: 16,
+
+  backgroundColor: '#FFFFFF',
+
+  borderTopWidth: 1,
+  borderTopColor: 'rgba(10,77,60,0.1)',
+
+  shadowColor: '#000',
+  shadowOffset: { width: 0, height: -4 },
+  shadowOpacity: 0.05,
+  shadowRadius: 12,
+  elevation: 8,
+
+  zIndex: 100,
+},
   selectedPlanSummary: {
     flexDirection: 'row',
     justifyContent: 'space-between',

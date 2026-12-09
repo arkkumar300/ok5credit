@@ -9,6 +9,7 @@
     "scheme": "aquacredit",
     "userInterfaceStyle": "automatic",
     "useNextNotificationsApi": true,
+    
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
@@ -46,6 +47,7 @@
       "compileSdkVersion": 36,
       "googleServicesFile": "./google-services.json",
       "useNextNotificationsApi": true,
+      
       "permissions": [
         "USE_BIOMETRIC"
       ],
