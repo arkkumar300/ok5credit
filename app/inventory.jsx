@@ -5,12 +5,139 @@ import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Package, Plus, Search, Pencil, Trash2, X, Eye, Home, Award, UserPlus, MoreHorizontal, AlertTriangle, ArrowLeft } from 'lucide-react-native';
 import { AuthContext } from './components/AuthContext';
-import { units, loadInventory, saveInventory, stockStatus, emptyForm, validateInventory } from '../lib/inventoryStorage';
+import { units, emptyForm, validateInventory } from '../lib/inventoryStorage';
+import ApiService from './components/ApiServices';
+
+const API_BASE = process.env.EXPO_PUBLIC_API_URL || 'http://localhost:5000/api';
 
 const C = { green: '#0A4D3C', green2: '#1B6B50', bg: '#F8FAFC', white: '#FFFFFF', text: '#0F172A', muted: '#64748B', border: '#E2E8F0', pale: '#EAF3EF', amber: '#B45309', red: '#B91C1C' };
 const filters = ['All items', 'In stock', 'Low stock', 'Out of stock'];
-const money = (n) => '₹' + Number(n).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const money = (n) => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
 const statusColors = { 'In stock': [C.green, '#E6F3EC'], 'Low stock': [C.amber, '#FFF4DD'], 'Out of stock': [C.red, '#FEECEC'] };
+
+function stockStatus(item) {
+  const quantity = Number(item?.quantity ?? 0);
+  const threshold = Number(item?.minStock ?? item?.low_stock_threshold ?? 5);
+  if (quantity <= 0) return 'Out of stock';
+  if (quantity <= threshold) return 'Low stock';
+  return 'In stock';
+}
+
+function mapItemFromApi(row) {
+  return {
+    id: row.id,
+    name: row.itemName ?? '',
+    sku: row.sku ?? '',
+    category: row.category ?? '',
+    unit: row.unitValue ?? 'pcs',
+    quantity: Number(row.quantity ?? 0),
+    minStock: Number(row.low_stock_threshold ?? 5),
+    purchasePrice: Number(row.purchase_price ?? 0),
+    sellingPrice: Number(row.price ?? 0),
+    cess: Number(row.cess ?? 0),
+    gstValue: Number(row.gstValue ?? 0),
+    description: row.description ?? '',
+    isActive: row.is_active !== false,
+  };
+}
+
+// Frontend form values -> payload for POST create
+function buildCreatePayload(userId, values) {
+  return {
+    userId,
+    itemName: values.name,
+    sku: values.sku || undefined,
+    category: values.category || undefined,
+    quantity: Number(values.quantity) || 0,
+    price: Number(values.sellingPrice) || 0,
+    description: values.description || undefined,
+    cess: values.cess !== undefined && values.cess !== '' ? Number(values.cess) : undefined,
+    unitValue: values.unit || undefined,
+    gstValue: values.gstValue !== undefined && values.gstValue !== '' ? Number(values.gstValue) : undefined,
+    // Note: backend POST route ignores these two; we set them via PUT below.
+    purchase_price: Number(values.purchasePrice) || 0,
+    low_stock_threshold: Number(values.minStock) || 5,
+  };
+}
+
+// Frontend form values -> payload for PUT update (quantity excluded by route)
+function buildUpdatePayload(userId, values) {
+  return {
+    userId,
+    itemName: values.name,
+    sku: values.sku || undefined,
+    category: values.category || undefined,
+    price: Number(values.sellingPrice) || 0,
+    purchase_price: Number(values.purchasePrice) || 0,
+    low_stock_threshold: Number(values.minStock) || 5,
+    description: values.description || undefined,
+    cess: values.cess !== undefined && values.cess !== '' ? Number(values.cess) : undefined,
+    unitValue: values.unit || undefined,
+    gstValue: values.gstValue !== undefined && values.gstValue !== '' ? Number(values.gstValue) : undefined,
+  };
+}
+
+async function fetchInventory(userId) {
+
+  const data = await ApiService.get(`/item/${userId}`);
+  return (data.data.items || []).map(mapItemFromApi);
+}
+
+async function createItem(userId, values) {
+  const rrr = buildCreatePayload(userId, values);
+  console.log("rrr::", rrr);
+  // 1) Create (backend POST ignores purchase_price / low_stock_threshold)
+  const created = await ApiService.post('/item',
+    buildCreatePayload(userId, values),
+  );
+  let item = created.item;
+
+  // 2) Patch the two fields the POST route doesn't accept, via PUT
+  const needsPatch =
+    Number(item.purchase_price ?? 0) !== Number(values.purchasePrice || 0) ||
+    Number(item.low_stock_threshold ?? 5) !== Number(values.minStock || 5);
+
+  if (needsPatch) {
+    const patched = await ApiService.put(`/item/${item.id}`,
+      {
+        userId,
+        purchase_price: Number(values.purchasePrice) || 0,
+        low_stock_threshold: Number(values.minStock) || 5,
+      },
+    );
+    item = patched.item || item;
+  }
+  return mapItemFromApi(item);
+}
+
+async function updateItem(userId, id, values, originalItem) {
+  // 1) Update metadata + prices (PUT strips quantity)
+  const updated = await ApiService.put(`/item/${id}`,
+    buildUpdatePayload(userId, values),
+  );
+  let item = updated.item;
+
+  // 2) Adjust stock delta via PATCH /:id/stock if quantity changed
+  const oldQty = Number(originalItem?.quantity ?? 0);
+  const newQty = Number(values.quantity ?? 0);
+  const delta = newQty - oldQty;
+
+  if (Number.isFinite(delta) && Math.abs(delta) > 1e-9) {
+    const operation = delta > 0 ? 'add' : 'remove';
+    const amount = Math.abs(delta);
+    const stockRes = await ApiService.patch(`/item/${id}/stock`,
+      { userId, quantity: amount, operation },
+    );
+    item = stockRes.item || item;
+  }
+  return mapItemFromApi(item);
+}
+
+async function deleteItem(userId, id) {
+  await ApiService.delete(`/item/${id}/${userId}`);
+}
+
+/* ---------------- UI components ---------------- */
 
 function Field({ label, value, onChangeText, placeholder, numeric, multiline, maxLength = 100 }) {
   return <View style={s.field}>
@@ -22,7 +149,7 @@ function Field({ label, value, onChangeText, placeholder, numeric, multiline, ma
 function BottomNav({ user, isSubscribed }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const tabs = [ { label: 'Home', Icon: Home, path: '/dashboard' }, ...(user?.role !== 'employee' ? [{ label: isSubscribed ? 'Employees' : 'My Plan', Icon: isSubscribed ? UserPlus : Award, path: isSubscribed ? '/subscription-members' : '/my-plan' }] : []), { label: 'Inventory', Icon: Package, path: '/inventory' }, { label: 'More', Icon: MoreHorizontal, path: '/more' } ];
+  const tabs = [{ label: 'Home', Icon: Home, path: 'dashboard' }, ...(user?.role !== 'employee' ? [{ label: isSubscribed ? 'Employees' : 'My Plan', Icon: isSubscribed ? UserPlus : Award, path: isSubscribed ? '/subscription-members' : '/my-plan' }] : []), { label: 'Inventory', Icon: Package, path: '/inventory' }, { label: 'More', Icon: MoreHorizontal, path: '/more' }];
   return <View style={[s.nav, { paddingBottom: Math.max(insets.bottom, 10) }]}>
     {tabs.map(({ label, Icon, path }) => <TouchableOpacity key={label} style={s.navItem} accessibilityRole="tab" accessibilityState={{ selected: label === 'Inventory' }} onPress={() => { if (label !== 'Inventory') router.navigate(path); }}>
       <View style={[s.navIcon, label === 'Inventory' && { backgroundColor: C.green }]}><Icon size={18} color={label === 'Inventory' ? C.white : C.muted} /></View>
@@ -56,14 +183,22 @@ function InventoryContent({ user, isSubscribed }) {
   useEffect(() => {
     let active = true;
     setLoading(true); setLoadError('');
-    loadInventory(user.id).then((data) => { if (active) setItems(data); }).catch(() => { if (active) setLoadError('Unable to load inventory. Please retry.'); }).finally(() => { if (active) setLoading(false); });
+    fetchInventory(user.id)
+      .then((data) => { if (active) setItems(data); })
+      .catch((err) => { if (active) setLoadError(err.message || 'Unable to load inventory. Please retry.'); })
+      .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [user.id, retry]);
 
-  const stats = useMemo(() => ({ value: items.reduce((sum, item) => sum + item.quantity * item.purchasePrice, 0), low: items.filter((item) => stockStatus(item) === 'Low stock').length, out: items.filter((item) => stockStatus(item) === 'Out of stock').length }), [items]);
+  const stats = useMemo(() => ({
+    value: items.reduce((sum, item) => sum + item.quantity * item.purchasePrice, 0),
+    low: items.filter((item) => stockStatus(item) === 'Low stock').length,
+    out: items.filter((item) => stockStatus(item) === 'Out of stock').length,
+  }), [items]);
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return items.filter((item) => (filter === 'All items' || stockStatus(item) === filter) && [item.name, item.sku, item.category].some((value) => value.toLowerCase().includes(q)));
+    return items.filter((item) => (filter === 'All items' || stockStatus(item) === filter) && [item.name, item.sku, item.category].some((value) => String(value || '').toLowerCase().includes(q)));
   }, [items, search, filter]);
 
   const open = (type, item = null) => { setSelected(item); setError(''); setForm(emptyForm(item)); setModal(type); };
@@ -74,18 +209,26 @@ function InventoryContent({ user, isSubscribed }) {
     if (lock.current) return;
     lock.current = true; setSaving(true); setError('');
     try {
-      let next;
       if (remove) {
-        next = items.filter((item) => item.id !== selected.id);
+        await deleteItem(user.id, selected.id);
+        setItems((prev) => prev.filter((item) => item.id !== selected.id));
       } else {
         const values = validateInventory(form, items, selected?.id);
-        next = selected ? items.map((item) => item.id === selected.id ? { ...item, ...values } : item) : [{ ...values, id: `${Date.now()}-${Math.random().toString(36).slice(2)}` }, ...items];
+        if (selected) {
+          const updated = await updateItem(user.id, selected.id, values, selected);
+          setItems((prev) => prev.map((item) => item.id === selected.id ? updated : item));
+        } else {
+          const created = await createItem(user.id, values);
+          setItems((prev) => [created, ...prev]);
+        }
+        setSearch(''); setFilter('All items');
       }
-      await saveInventory(user.id, next);
-      setItems(next); setModal(null); setSelected(null);
-      if (!remove) { setSearch(''); setFilter('All items'); }
-    } catch (err) { setError(err.message || 'Unable to save. Please try again.'); }
-    finally { lock.current = false; setSaving(false); }
+      setModal(null); setSelected(null);
+    } catch (err) {
+      setError(err.message || 'Unable to save. Please try again.');
+    } finally {
+      lock.current = false; setSaving(false);
+    }
   }
 
   const renderItem = ({ item }) => {
@@ -124,7 +267,7 @@ function InventoryContent({ user, isSubscribed }) {
     <StatusBar barStyle="light-content" backgroundColor={C.green} />
     <LinearGradient colors={[C.green, C.green2]} style={[s.header, { paddingTop: 16 + topInset }]}><View style={s.flex}><Text style={[s.title, { color: C.white }]}>Inventory</Text><Text style={s.lightText}>Manage your products and stock</Text></View><View style={[s.productIcon, { backgroundColor: C.green2 }]}><Package size={25} color={C.white} /></View></LinearGradient>
     {loading ? <View style={s.center}><ActivityIndicator color={C.green} size="large" /></View> : loadError ? <View style={s.center}><Text style={s.error}>{loadError}</Text><TouchableOpacity style={s.primary} onPress={() => setRetry((n) => n + 1)}><Text style={s.primaryText}>Retry</Text></TouchableOpacity></View> : <>
-      <FlatList style={s.flex} data={filtered} renderItem={renderItem} keyExtractor={(item) => item.id} ListHeaderComponent={header} keyboardShouldPersistTaps="handled" contentContainerStyle={[s.list, { paddingTop: 12 }]} ListEmptyComponent={<View style={s.empty}><Package size={38} color={C.muted} /><Text style={s.sectionTitle}>No products found</Text><Text style={s.muted}>Add a product or change your filters.</Text></View>} />
+      <FlatList style={s.flex} data={filtered} renderItem={renderItem} keyExtractor={(item) => String(item.id)} ListHeaderComponent={header} keyboardShouldPersistTaps="handled" contentContainerStyle={[s.list, { paddingTop: 12 }]} ListEmptyComponent={<View style={s.empty}><Package size={38} color={C.muted} /><Text style={s.sectionTitle}>No products found</Text><Text style={s.muted}>Add a product or change your filters.</Text></View>} />
       <View style={s.addArea}><TouchableOpacity style={s.primary} onPress={() => open('add')}><Plus size={21} color={C.white} /><Text style={s.primaryText}>Add Inventory</Text></TouchableOpacity></View>
     </>}
     <BottomNav user={user} isSubscribed={isSubscribed} />
@@ -139,7 +282,6 @@ function InventoryContent({ user, isSubscribed }) {
                 <Field label="Product name *" value={form.name} onChangeText={change('name')} placeholder="Enter product name" />
                 <Field label="SKU / Item code *" value={form.sku} onChangeText={change('sku')} placeholder="INV-004" />
                 <Field label="Category *" value={form.category} onChangeText={change('category')} placeholder="Enter category" />
-                <Field label="Supplier" value={form.supplier} onChangeText={change('supplier')} placeholder="Supplier name" />
                 <Text style={s.label}>Unit</Text><View style={s.unitWrap}>{units.map((unit) => <TouchableOpacity key={unit} style={[s.chip, form.unit === unit && s.chipActive]} onPress={() => change('unit')(unit)}><Text style={[s.chipText, form.unit === unit && s.primaryText]}>{unit}</Text></TouchableOpacity>)}</View>
               </View>
               <View style={s.card}><Text style={s.sectionTitle}>Stock and pricing</Text>
@@ -147,6 +289,8 @@ function InventoryContent({ user, isSubscribed }) {
                 <Field label="Minimum stock *" value={form.minStock} onChangeText={change('minStock')} placeholder="5" numeric />
                 <Field label="Purchase price (₹) *" value={form.purchasePrice} onChangeText={change('purchasePrice')} placeholder="0.00" numeric />
                 <Field label="Selling price (₹) *" value={form.sellingPrice} onChangeText={change('sellingPrice')} placeholder="0.00" numeric />
+                <Field label="cess (%) *" value={form.cess} onChangeText={change('cess')} placeholder="0 %" numeric />
+                <Field label="gstValue (%) *" value={form.gstValue} onChangeText={change('gstValue')} placeholder="0 %" numeric />
                 <Field label="Description" value={form.description} onChangeText={change('description')} placeholder="Optional notes" multiline maxLength={500} />
               </View>
             </>}
@@ -156,7 +300,7 @@ function InventoryContent({ user, isSubscribed }) {
               <TouchableOpacity style={s.primary} onPress={() => open('edit', selected)}><Pencil size={17} color={C.white} /><Text style={s.primaryText}>Edit Product</Text></TouchableOpacity>
               <TouchableOpacity style={s.secondary} onPress={() => open('delete', selected)}><Trash2 size={17} color={C.red} /><Text style={{ color: C.red, fontWeight: '700' }}>Delete Product</Text></TouchableOpacity>
             </View>}
-            {modal === 'delete' && selected && <View style={s.card}><AlertTriangle size={38} color={C.red} /><Text style={s.sectionTitle}>Delete {selected.name}?</Text><Text style={s.muted}>This removes the product from your local inventory. This action cannot be undone.</Text></View>}
+            {modal === 'delete' && selected && <View style={s.card}><AlertTriangle size={38} color={C.red} /><Text style={s.sectionTitle}>Delete {selected.name}?</Text><Text style={s.muted}>This removes the product from your inventory. This action cannot be undone.</Text></View>}
             {error !== '' && <Text style={s.error}>{error}</Text>}
           </ScrollView>
           {(modal === 'add' || modal === 'edit' || modal === 'delete') && <View style={s.addArea}>

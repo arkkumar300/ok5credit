@@ -1,30 +1,11 @@
-import React, { useState, useEffect } from 'react';
-import {
-  View,
-  ScrollView,
-  StyleSheet,
-  Dimensions,
-  KeyboardAvoidingView,
-  Platform,
-  TouchableOpacity,
-  StatusBar,
-} from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, ScrollView, StyleSheet, Dimensions, KeyboardAvoidingView, Platform, TouchableOpacity, StatusBar,ActivityIndicator } from 'react-native';
 import { Text, TextInput, Button, Divider } from 'react-native-paper';
-import {
-  File,
-  Barcode,
-  IndianRupee,
-  PercentCircle,
-  X,
-  Package,
-  Hash,
-  Tag,
-  ChevronDown,
-  ChevronUp,
-  Calculator,
-} from 'lucide-react-native';
+import { File, Barcode, IndianRupee, PercentCircle, X, Package, Hash, Tag, ChevronDown, ChevronUp, Calculator,Search } from 'lucide-react-native';
 import DropDownPicker from 'react-native-dropdown-picker';
 import { LinearGradient } from 'expo-linear-gradient';
+import ApiService from './components/ApiServices';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const { width } = Dimensions.get('window');
 
@@ -40,6 +21,14 @@ export default function ItemForm({ setItem, setNewItem }) {
   const [cess, setCess] = useState('0');
   const [taxType, setTaxType] = useState('inclusive');
   const [gst, setGst] = useState('0');
+  // ---- Autocomplete state ----
+  const [inventory, setInventory] = useState([]);
+  const [invLoading, setInvLoading] = useState(false);
+  const [invError, setInvError] = useState('');
+  const [suggestions, setSuggestions] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [selectedItemId, setSelectedItemId] = useState(null);
+  const suppressSuggestions = useRef(false);
 
   const [gstOpen, setGstOpen] = useState(false);
   const [gstItems, setGstItems] = useState([
@@ -69,10 +58,122 @@ export default function ItemForm({ setItem, setNewItem }) {
     { label: 'Units', value: 'Units' }
   ]);
 
+
+  // ---- Fetch inventory for autocomplete ----
+
+  useEffect(() => {
+    let active = true;
+  
+    const fetchInventory = async () => {
+      try {
+        setInvLoading(true);
+        setInvError('');
+  
+        // Get user data from AsyncStorage
+        const userData = await AsyncStorage.getItem('userData');
+  
+        if (!userData) {
+          throw new Error('User data not found. Please login again.');
+        }
+  
+        const parsedUser = JSON.parse(userData);
+        const userId = parsedUser?.id;
+  
+        if (!userId) {
+          throw new Error('Invalid user ID');
+        }
+  
+        // API request using Axios
+        const res = await ApiService.get(`/item/${userId}`);
+  
+        if (!active) return;
+  
+        console.log('Inventory Response:', res.data);
+  
+        // Extract items from API response
+        const items = res.data?.data?.items || res.data?.items || [];
+  
+        setInventory(Array.isArray(items) ? items : []);
+  
+      } catch (err) {
+        console.log('Inventory Fetch Error:', err.response?.data || err.message);
+  
+        if (active) {
+          setInvError(
+            err.response?.data?.message ||
+            err.response?.data?.error ||
+            err.message ||
+            'Unable to load inventory'
+          );
+        }
+  
+      } finally {
+        if (active) {
+          setInvLoading(false);
+        }
+      }
+    };
+  
+    fetchInventory();
+  
+    return () => {
+      active = false;
+    };
+  
+  }, []);
+  
   // Show form only when user types item name
   useEffect(() => {
     setShowForm(itemName.trim().length > 0);
   }, [itemName]);
+
+  // ---- Filter suggestions as user types ----
+  useEffect(() => {
+    if (suppressSuggestions.current) {
+      suppressSuggestions.current = false;
+      return;
+    }
+    const q = itemName.trim().toLowerCase();
+    if (!q) {
+      setSuggestions([]);
+      setShowSuggestions(false);
+      return;
+    }
+    const matches = inventory
+      .filter((it) => {
+        const name = String(it.itemName || '').toLowerCase();
+        const sku = String(it.sku || '').toLowerCase();
+        const barcodeVal = String(it.barcode || '').toLowerCase();
+        return name.includes(q) || sku.includes(q) || barcodeVal.includes(q);
+      })
+      .slice(0, 8);
+    setSuggestions(matches);
+    setShowSuggestions(matches.length > 0);
+  }, [itemName, inventory]);
+
+  // ---- Populate form when an item is selected ----
+  const populateFromItem = (it) => {
+    suppressSuggestions.current = true;
+    setSelectedItemId(it.id ?? null);
+    setItemName(it.itemName ?? '');
+    setQuantity(it.quantity != null ? String(it.quantity) : '');
+    setPrice(it.price != null ? String(it.price) : '');
+    setMrp(it.mrp != null ? String(it.mrp) : '');
+    setBarcode(it.barcode != null ? String(it.barcode) : '');
+    setDescription(it.description != null ? String(it.description) : '');
+    setCess(it.cess != null ? String(it.cess) : '0');
+    setGst(it.gstValue != null ? String(it.gstValue) : '0');
+    setTaxType(it.rateType === 'exclusive' ? 'exclusive' : 'inclusive');
+    const unitVal = it.unitValue || 'Nos';
+    setUnit(unitVal);
+    // Ensure the unit exists in dropdown items
+    setUnitItems((prev) =>
+      prev.some((u) => u.value === unitVal)
+        ? prev
+        : [...prev, { label: unitVal, value: unitVal }]
+    );
+    setShowSuggestions(false);
+  };
 
   // Parse numeric values
   const qty = parseFloat(quantity) || 0;
@@ -118,6 +219,11 @@ export default function ItemForm({ setItem, setNewItem }) {
     setNewItem(newItem);
     setItem(false);
   };
+  // When user manually edits item name after selecting, clear selected id
+  const handleItemNameChange = (text) => {
+    setItemName(text);
+    if (selectedItemId != null) setSelectedItemId(null);
+  };
 
   return (
     <View style={styles.container}>
@@ -160,16 +266,16 @@ export default function ItemForm({ setItem, setNewItem }) {
               Basic Information
             </Text>
 
-            <Text style={styles.inputLabel}>
-              Item Name <Text style={styles.requiredStar}>*</Text>
-            </Text>
             <View style={styles.inputWrapper}>
-              <Tag size={16} color="#0A4D3C" style={styles.inputIcon} />
+              <Search size={16} color="#0A4D3C" style={styles.inputIcon} />
               <TextInput
-                placeholder="Enter item name"
+                placeholder="Enter or search item name"
                 placeholderTextColor="#94A3B8"
                 value={itemName}
-                onChangeText={setItemName}
+                onChangeText={handleItemNameChange}
+                onFocus={() => {
+                  if (suggestions.length > 0) setShowSuggestions(true);
+                }}
                 mode="flat"
                 textColor="#000000"
                 style={styles.input}
@@ -177,9 +283,45 @@ export default function ItemForm({ setItem, setNewItem }) {
                 underlineColor="transparent"
                 activeUnderlineColor="transparent"
               />
+              {invLoading && <ActivityIndicator size="small" color="#0A4D3C" />}
             </View>
-          </View>
 
+            {/* Suggestions dropdown */}
+            {showSuggestions && suggestions.length > 0 && (
+              <View style={styles.suggestionsBox}>
+                {suggestions.map((it) => (
+                  <TouchableOpacity
+                    key={String(it.id)}
+                    style={styles.suggestionRow}
+                    onPress={() => populateFromItem(it)}
+                  >
+                    <View style={styles.suggestionLeft}>
+                      <Package size={15} color="#0A4D3C" />
+                      <View style={{ marginLeft: 8, flex: 1 }}>
+                        <Text style={styles.suggestionName} numberOfLines={1}>
+                          {it.itemName}
+                        </Text>
+                        <Text style={styles.suggestionMeta} numberOfLines={1}>
+                          {[
+                            it.sku ? `SKU: ${it.sku}` : null,
+                            it.barcode ? `Barcode: ${it.barcode}` : null,
+                            `Stock: ${it.quantity ?? 0}`,
+                          ].filter(Boolean).join(' · ')}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={styles.suggestionPrice}>
+                      ₹{Number(it.price ?? 0).toFixed(2)}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            )}
+
+            {invError !== '' && (
+              <Text style={styles.invError}>{invError}</Text>
+            )}
+          </View>
           {showForm && (
             <>
               {/* Quantity & Unit Card */}
