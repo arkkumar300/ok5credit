@@ -256,7 +256,7 @@ export default function BillGenaration() {
             return;
         }
 
-        await AsyncStorage.setItem("billType", bill_type)
+        await AsyncStorage.setItem("billType", bill_type);
         const extraChargesPreview = flattenExtraCharges(extraCharges);
         if (bill_type === "BILL") {
             router.push({ pathname: './billPreview', params: { items: JSON.stringify(items), extraCharges: JSON.stringify(extraChargesPreview || []), totalAmount: finalTotalAmount, supplierData: JSON.stringify(supplier), bill: billID, transaction_for, mode, bill_prm_id: billId } })

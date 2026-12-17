@@ -15,7 +15,7 @@ export default function ItemForm({ setItem, setNewItem }) {
   const [quantity, setQuantity] = useState('');
   const [price, setPrice] = useState('');
   const [mrp, setMrp] = useState('');
-  const [barcode, setBarcode] = useState('');
+  const [sku, setSku] = useState('');
   const [isAddMore, setIsAddMore] = useState(false);
   const [description, setDescription] = useState('');
   const [cess, setCess] = useState('0');
@@ -143,8 +143,8 @@ export default function ItemForm({ setItem, setNewItem }) {
       .filter((it) => {
         const name = String(it.itemName || '').toLowerCase();
         const sku = String(it.sku || '').toLowerCase();
-        const barcodeVal = String(it.barcode || '').toLowerCase();
-        return name.includes(q) || sku.includes(q) || barcodeVal.includes(q);
+        const skuVal = String(it.sku || '').toLowerCase();
+        return name.includes(q) || sku.includes(q) || skuVal.includes(q);
       })
       .slice(0, 8);
     setSuggestions(matches);
@@ -157,9 +157,9 @@ export default function ItemForm({ setItem, setNewItem }) {
     setSelectedItemId(it.id ?? null);
     setItemName(it.itemName ?? '');
     setQuantity(it.quantity != null ? String(it.quantity) : '');
-    setPrice(it.price != null ? String(it.price) : '');
-    setMrp(it.mrp != null ? String(it.mrp) : '');
-    setBarcode(it.barcode != null ? String(it.barcode) : '');
+    setPrice(it.purchase_price != null ? String(it.purchase_price) : '');
+    setMrp(it.price != null ? String(it.price) : '');
+    setSku(it.sku != null ? String(it.sku) : '');
     setDescription(it.description != null ? String(it.description) : '');
     setCess(it.cess != null ? String(it.cess) : '0');
     setGst(it.gstValue != null ? String(it.gstValue) : '0');
@@ -202,11 +202,12 @@ export default function ItemForm({ setItem, setNewItem }) {
 
   const handleSave = () => {
     const newItem = {
+      item_id:selectedItemId,
       itemName,
       quantity: qty,
       price: basePrice,
       mrp: parseFloat(mrp) || 0,
-      barcode,
+      sku,
       description,
       unit,
       gstPercent,
@@ -304,7 +305,6 @@ export default function ItemForm({ setItem, setNewItem }) {
                         <Text style={styles.suggestionMeta} numberOfLines={1}>
                           {[
                             it.sku ? `SKU: ${it.sku}` : null,
-                            it.barcode ? `Barcode: ${it.barcode}` : null,
                             `Stock: ${it.quantity ?? 0}`,
                           ].filter(Boolean).join(' · ')}
                         </Text>
@@ -437,15 +437,15 @@ export default function ItemForm({ setItem, setNewItem }) {
                 <View style={styles.card}>
                   <Text style={styles.cardTitle}>Advanced Details</Text>
 
-                  {/* Barcode */}
-                  <Text style={styles.inputLabel}>HSN Code</Text>
+                  {/* Sku */}
+                  <Text style={styles.inputLabel}>SKU Code</Text>
                   <View style={styles.inputWrapper}>
                     <Barcode size={16} color="#0A4D3C" style={styles.inputIcon} />
                     <TextInput
-                      placeholder="Enter HSN code"
+                      placeholder="Enter SKU code"
                       placeholderTextColor="#94A3B8"
-                      value={barcode}
-                      onChangeText={setBarcode}
+                      value={sku}
+                      onChangeText={setSku}
                       keyboardType="numeric"
                       mode="flat"
                       style={styles.input}
@@ -493,7 +493,23 @@ export default function ItemForm({ setItem, setNewItem }) {
                   <View style={styles.row}>
                     <View style={styles.halfWidth}>
                       <Text style={styles.inputLabel}>GST (%)</Text>
-                      <DropDownPicker
+                      <View style={styles.inputWrapper}>
+                        <PercentCircle size={16} color="#0A4D3C" style={styles.inputIcon} />
+                        <TextInput
+                          placeholder="0"
+                          placeholderTextColor="#94A3B8"
+                          value={gst}
+                          onChangeText={setGst}
+                          keyboardType="numeric"
+                          mode="flat"
+                          style={styles.input}
+                          theme={{ colors: { primary: '#0A4D3C', text: '#000000', placeholder: '#94A3B8' } }}
+                          underlineColor="transparent"
+                          activeUnderlineColor="transparent"
+                        />
+                      </View>
+
+                      {/* <DropDownPicker
                         open={gstOpen}
                         value={gst}
                         items={gstItems}
@@ -508,7 +524,7 @@ export default function ItemForm({ setItem, setNewItem }) {
                         textStyle={{ color: '#000000', fontSize: 14 }}
                         zIndex={2000}
                         zIndexInverse={2000}
-                      />
+                      /> */}
                     </View>
 
                     <View style={[styles.halfWidth, styles.leftMargin]}>

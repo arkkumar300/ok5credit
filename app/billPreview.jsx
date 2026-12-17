@@ -29,7 +29,7 @@ export default function BillPreview() {
 
   const router = useRouter();
   const { items = [], totalAmount = 0, bill = "", mode = "", extraCharges = [], supplierData = "", transaction_for = "", bill_prm_id = "" } = useLocalSearchParams();
-
+  console.log("preview itemsss :: ", items);
   const parsedItems = items ? JSON.parse(items) : [];
   const parsedExtraCharges = extraCharges ? JSON.parse(extraCharges) : [];
   
@@ -104,7 +104,7 @@ export default function BillPreview() {
   const saveBillToServer = async (uploadedPath) => {
     setUploadProgress(0.66); // 66% complete
     const billType = await AsyncStorage.getItem("billType");
-
+console.log("parsed Items::",parsedItems)
     const payload = {
       userId: userDetails?.id,
       transaction_type: "you_gave",
@@ -112,6 +112,7 @@ export default function BillPreview() {
       payment_status: format,
       transaction_for,
       items: parsedItems.map(it => ({
+        item_id:it.item_id,
         name: it.itemName ?? it.name,
         quantity: Number(it.quantity),
         total: Number(it.total),
@@ -250,6 +251,7 @@ export default function BillPreview() {
       const payload = {
       payment_status: format,
       items: parsedItems.map(it => ({
+        item_id:it.item_id,
         name: it.itemName ?? it.name,
         quantity: Number(it.quantity),
         total: Number(it.total),

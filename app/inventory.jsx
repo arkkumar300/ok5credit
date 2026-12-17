@@ -24,6 +24,7 @@ function stockStatus(item) {
 }
 
 function mapItemFromApi(row) {
+  console.log("row::",row)
   return {
     id: row.id,
     name: row.itemName ?? '',
@@ -296,7 +297,7 @@ function InventoryContent({ user, isSubscribed }) {
             </>}
             {modal === 'view' && selected && <View style={s.card}>
               <View style={s.row}><View style={s.productIcon}><Package size={25} color={C.green} /></View><View style={s.flex}><Text style={s.title}>{selected.name}</Text><Text style={s.muted}>{stockStatus(selected)}</Text></View></View>
-              {[['SKU', selected.sku], ['Category', selected.category], ['Supplier', selected.supplier || '—'], ['Stock', `${selected.quantity} ${selected.unit}`], ['Minimum stock', `${selected.minStock} ${selected.unit}`], ['Purchase price', money(selected.purchasePrice)], ['Selling price', money(selected.sellingPrice)], ['Stock value', money(selected.quantity * selected.purchasePrice)], ['Description', selected.description || '—']].map(([label, value]) => <View key={label} style={s.detail}><Text style={[s.muted, s.flex]}>{label}</Text><Text style={[s.value, s.flex, { textAlign: 'right' }]}>{value}</Text></View>)}
+              {[['SKU', selected.sku], ['Category', selected.category], ['Stock', `${selected.quantity} ${selected.unit}`], ['Minimum stock', `${selected.minStock} ${selected.unit}`], ['Purchase price', money(selected.purchasePrice)], ['Selling price', money(selected.sellingPrice)], ['Stock value', money(selected.quantity * selected.purchasePrice)], ['CESS', selected.cess + " %"], ['GST', selected.gstValue + " %"], ['Description', selected.description || '—']].map(([label, value]) => <View key={label} style={s.detail}><Text style={[s.muted, s.flex]}>{label}</Text><Text style={[s.value, s.flex, { textAlign: 'right' }]}>{value}</Text></View>)}
               <TouchableOpacity style={s.primary} onPress={() => open('edit', selected)}><Pencil size={17} color={C.white} /><Text style={s.primaryText}>Edit Product</Text></TouchableOpacity>
               <TouchableOpacity style={s.secondary} onPress={() => open('delete', selected)}><Trash2 size={17} color={C.red} /><Text style={{ color: C.red, fontWeight: '700' }}>Delete Product</Text></TouchableOpacity>
             </View>}
