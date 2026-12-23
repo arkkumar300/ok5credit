@@ -28,7 +28,8 @@ yarn-error.*
 # macos
 .DS_Store
 *.pem
-
+ios/
+android/
 # local env files
 .env*.local
 .env

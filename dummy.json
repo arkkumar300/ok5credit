@@ -31,3 +31,77 @@
         "name": "Ravi Kumar"
     }
 }
+//items
+{
+    "ExtraCharges": [],
+    "amount": 3343,
+    "bill_date": "2026-12-17",
+    "bill_file": "https://storage.googleapis.com/aqua_credit_bucket/documents/63674b03-96f6-48c4-aedf-da17975c8936-1797494043207.pdf",
+    "bill_id": "BILL-8",
+    "bill_type": "BILL",
+    "customer_id": 1,
+    "description": "i have given 3343 to Deva Mani on 2026-12-17",
+    "items": [
+        {
+            "cessAmount": 27,
+            "cessPercent": 1,
+            "gstAmount": 216,
+            "gstPercent": 8,
+            "name": "lays",
+            "price": 9,
+            "quantity": 300,
+            "total": 2943
+        },
+        {
+            "cessAmount": 0,
+            "cessPercent": 1,
+            "gstAmount": 0,
+            "gstPercent": 8,
+            "name": "kurkuray",
+            "price": 4,
+            "quantity": 100,
+            "total": 400
+        }
+    ],
+    "payment_status": "unpaid",
+    "transaction_for": "customer",
+    "transaction_type": "you_gave",
+    "userId": 1
+}
+
+{
+    "ExtraCharges": [],
+    "amount": 3343,
+    "bill_date": "2026-12-17",
+    "bill_file": "https://storage.googleapis.com/aqua_credit_bucket/documents/e25054db-c309-479d-980f-79b2dc40e9bf-1797494381140.pdf",
+    "bill_id": "BILL-8",
+    "bill_type": "BILL",
+    "customer_id": 1,
+    "description": "i have given 3343 to Deva Mani on 2026-12-17",
+    "items": [
+        {
+            "cessAmount": 27,
+            "cessPercent": 1,
+            "gstAmount": 216,
+            "gstPercent": 8,
+            "name": "lays",
+            "price": 9,
+            "quantity": 300,
+            "total": 2943
+        },
+        {
+            "cessAmount": 0,
+            "cessPercent": 1,
+            "gstAmount": 0,
+            "gstPercent": 8,
+            "name": "kurkuray",
+            "price": 4,
+            "quantity": 100,
+            "total": 400
+        }
+    ],
+    "payment_status": "unpaid",
+    "transaction_for": "customer",
+    "transaction_type": "you_gave",
+    "userId": 1
+}
