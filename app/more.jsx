@@ -621,7 +621,7 @@ export default function MoreScreen() {
           <View style={styles.navIcon}>
             <Package size={18} color="#64748B" />
           </View>
-          <Text style={styles.navText}>Inventory</Text>
+          <Text style={styles.navText}>Stock Book</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.navItem}>
           <View style={[styles.navIcon, styles.navIconActive]}>
