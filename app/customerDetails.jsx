@@ -16,6 +16,7 @@ import { AuthContext } from './components/AuthContext';
 import { useSubscription } from './components/checkSubscription';
 import getSignedUrl from './components/signedURL';
 import getStageColor from './components/defaulterColor'; // Imported to match dashboard logic
+import SubscriptionModal from './components/SubscriptionModal';
 
 // Function to format date for section headers (WhatsApp style)
 const formatSectionDate = (date) => {
@@ -405,8 +406,7 @@ const SectionHeader = ({ title }) => (
 export default function CustomerDetails() {
   const router = useRouter();
   const { personName, personType, personId, defaulter_stage } = useLocalSearchParams();
-
-  const [customer, setCustomer] = useState(null);
+  const [showSubscriptionModal, setShowSubscriptionModal] = useState(false); const [customer, setCustomer] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -566,24 +566,37 @@ Your current balance is ₹${balance} ${balanceType}`;
     });
   };
 
+
   const handleAddTransaction = useCallback(
     (transactionType) => {
-      if (!subscription || !subscription?.isActive) {
-        if (transactionType === 'you_got' && payment_got_count_user >= 30) {
-          setError('You have reached the limit for received transactions in Basic plan');
-          return;
-        }
-        if (transactionType === 'you_gave' && credit_given_count_user >= 30) {
-          setError('You have reached the limit for given transactions in Basic plan');
-          return;
-        }
-      }
-      // Check expired subscription
-      if (subscription && subscription?.hasExpired) {
-        setError("Your subscription has expired");
-        return false;
+
+      // Check expired subscription first
+      if (subscription?.hasExpired) {
+        setShowSubscriptionModal(true);
+        return;
       }
 
+      // Check Basic Plan transaction limits
+      if (!subscription?.isActive) {
+ 
+        if (
+          transactionType === 'you_got' &&
+          payment_got_count_user >= 3
+        ) {
+          setShowSubscriptionModal(true);
+          return;
+        }
+
+        if (
+          transactionType === 'you_gave' &&
+          credit_given_count_user >= 3
+        ) {
+          setShowSubscriptionModal(true);
+          return;
+        }
+      }
+
+      // Navigate to transaction screen
       router.push({
         pathname: '/transaction',
         params: {
@@ -592,22 +605,32 @@ Your current balance is ₹${balance} ${balanceType}`;
           id: personId,
           mobile: customerMobile,
           personName: personName,
-          isSubscribe_user: subscription?.isActive,
-          userAmountStatus: `₹ ${Math.abs(customer?.current_balance || 0)} ${Number(customer?.current_balance) > 0 ? 'Advance' : 'Due'}`,
-          transaction_limit: transactionType === 'you_got' ? payment_got_count_user : credit_given_count_user,
+          isSubscribe_user: subscription?.isActive ? 'true' : 'false',
+          userAmountStatus: `₹ ${Math.abs(
+            customer?.current_balance || 0
+          )} ${Number(customer?.current_balance) > 0
+            ? 'Advance'
+            : 'Due'
+            }`,
+          transaction_limit:
+            transactionType === 'you_got'
+              ? payment_got_count_user
+              : credit_given_count_user,
         },
       });
+
     },
     [
       router,
       personId,
       customerMobile,
       personName,
-      subscription?.isActive,
+      customer?.current_balance,
+      subscription,
       payment_got_count_user,
       credit_given_count_user,
     ]
-  )
+  );
 
   const handleDiscountSubmit = async ({ amount, note }) => {
     setDiscountLoading(true);
@@ -978,6 +1001,7 @@ Your current balance is ₹${balance} ${balanceType}`;
           <TouchableOpacity
             style={[styles.actionButton, styles.receivedButton]}
             onPress={() => handleAddTransaction('you_got')}
+            activeOpacity={0.7}
           >
             <ArrowDown size={18} color="#0A4D3C" />
             <Text style={styles.receivedText}>Received</Text>
@@ -986,6 +1010,7 @@ Your current balance is ₹${balance} ${balanceType}`;
           <TouchableOpacity
             style={[styles.actionButton, styles.givenButton]}
             onPress={() => handleAddTransaction('you_gave')}
+            activeOpacity={0.7}
           >
             <ArrowUp size={18} color="#DC2626" />
             <Text style={styles.givenText}>Given</Text>
@@ -1033,6 +1058,14 @@ Your current balance is ₹${balance} ${balanceType}`;
           </Text>
         </View>
       </ViewShot>
+      <SubscriptionModal
+        visible={showSubscriptionModal}
+        onClose={() => setShowSubscriptionModal(false)}
+        onSubscribe={() => {
+          setShowSubscriptionModal(false);
+          router.push('/my-plan');
+        }}
+      />
     </SafeAreaView>
   );
 }
@@ -1126,7 +1159,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     borderWidth: 1,
     borderColor: 'rgba(10,77,60,0.2)',
-    width: 120, 
+    width: 120,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1137,7 +1170,7 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     letterSpacing: 0.5,
     textAlign: 'center',
-    width: '100%', 
+    width: '100%',
   },
   transactionWrapper: {
     marginVertical: 4,

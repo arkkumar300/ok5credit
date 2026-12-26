@@ -157,8 +157,8 @@ export default function ItemForm({ setItem, setNewItem }) {
     setSelectedItemId(it.id ?? null);
     setItemName(it.itemName ?? '');
     setQuantity(it.quantity != null ? String(it.quantity) : '');
-    setPrice(it.purchase_price != null ? String(it.purchase_price) : '');
-    setMrp(it.price != null ? String(it.price) : '');
+    setPrice(it.price != null ? String(it.price) : '');
+    setMrp(it.mrp != null ? String(it.mrp) : '');
     setSku(it.sku != null ? String(it.sku) : '');
     setDescription(it.description != null ? String(it.description) : '');
     setCess(it.cess != null ? String(it.cess) : '0');

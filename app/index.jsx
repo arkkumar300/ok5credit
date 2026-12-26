@@ -1,14 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  Image,
-  StyleSheet,
-  StatusBar,
-  Alert,
-  Platform,
-} from "react-native";
+import {View,Text,TouchableOpacity,Image,StyleSheet,StatusBar,Alert,Platform} from "react-native";
 import { useRouter } from "expo-router";
 import * as Linking from "expo-linking";
 import { Wallet, Shield, Zap, ArrowRight } from "lucide-react-native";

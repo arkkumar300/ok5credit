@@ -1,68 +1,19 @@
+// stockViews.js  (unchanged)
 import React from 'react';
+import { Choices, Day } from './stockUI';
+import { periods, movementTypes } from './stockOptions';
 
-import {
-  Choices,
-  Day,
-} from './stockUI';
-
-import {
-  periods,
-  movementTypes,
-} from './stockOptions';
-
-// ============================================
-// STOCK HISTORY DATE FILTER
-// ============================================
-
-export function Dates({
-  filter,
-  patch,
-}) {
+export function Dates({ filter, patch }) {
   return (
     <>
-      {/* DATE RANGE */}
-
-      <Choices
-        label="Date range"
-        options={periods}
-        value={filter.period}
-        set={(period) =>
-          patch({ period })
-        }
-      />
-
-      {/* CUSTOM DATE RANGE */}
-
+      <Choices label="Date range" options={periods} value={filter.period} set={(period) => patch({ period })} />
       {filter.period === 'Custom' && (
         <>
-          <Day
-            label="From"
-            value={filter.from}
-            set={(from) =>
-              patch({ from })
-            }
-          />
-
-          <Day
-            label="To"
-            value={filter.to}
-            set={(to) =>
-              patch({ to })
-            }
-          />
+          <Day label="From" value={filter.from} set={(from) => patch({ from })} />
+          <Day label="To" value={filter.to} set={(to) => patch({ to })} />
         </>
       )}
-
-      {/* TRANSACTION TYPE */}
-
-      <Choices
-        label="Movement type"
-        options={movementTypes}
-        value={filter.kind}
-        set={(kind) =>
-          patch({ kind })
-        }
-      />
+      <Choices label="Movement type" options={movementTypes} value={filter.kind} set={(kind) => patch({ kind })} />
     </>
   );
 }

@@ -1,32 +1,10 @@
 import React from 'react';
-
-import {
-  View,
-  TouchableOpacity,
-} from 'react-native';
-
+import { View, TouchableOpacity } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-
-import {
-  SlidersHorizontal,
-  ChevronRight,
-} from 'lucide-react-native';
-
+import { SlidersHorizontal, ChevronRight } from 'lucide-react-native';
 import StockScreen from '../lib/StockScreen';
-
-import {
-  C,
-  T,
-  row,
-  card,
-  money,
-  Btn,
-  Field,
-  Choices,
-} from '../lib/stockUI';
-
+import { C, T, row, card, money, Btn, Field, Choices } from '../lib/stockUI';
 import { clean } from '../lib/stockBook';
-
 import { status } from '../lib/stockOptions';
 
 // ============================================
@@ -226,10 +204,10 @@ function InventoryList(props) {
                     index === 0
                       ? active.length
                       : active.filter(
-                          (product) =>
-                            status(product) ===
-                            name
-                        ).length;
+                        (product) =>
+                          status(product) ===
+                          name
+                      ).length;
 
                   const selected =
                     filter.state === name;
@@ -469,10 +447,10 @@ function InventoryList(props) {
         const color = archive
           ? C.muted
           : !product.qty
-          ? C.red
-          : product.qty <= product.low
-          ? C.amber
-          : C.green;
+            ? C.red
+            : product.qty <= product.low
+              ? C.amber
+              : C.green;
 
         const stripColor =
           color === C.amber

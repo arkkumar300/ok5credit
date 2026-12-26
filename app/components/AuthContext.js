@@ -65,8 +65,7 @@ export const AuthContext = createContext();
       // Handle different response formats
       const subscriptionData = response.data || response;
       
-      if (subscriptionData) {
-        // Check if subscription is active based on dates and status
+      if (subscriptionData && subscriptionData.end_date) {        // Check if subscription is active based on dates and status
         const isActive = subscriptionData.is_active && 
                         !subscriptionData.is_cancelled && 
                         moment(subscriptionData.end_date).isAfter(moment());
@@ -175,5 +174,5 @@ export const AuthContext = createContext();
     </AuthContext.Provider>
   );
 };
-
+ 
 export default AuthProvider;

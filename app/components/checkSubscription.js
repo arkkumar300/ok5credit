@@ -23,8 +23,7 @@ export const useSubscription = () => {
 
       const subscriptionData = response?.data || response;
 
-      if (subscriptionData) {
-        const isActive =
+      if (subscriptionData && subscriptionData.end_date) {        const isActive =
           subscriptionData.is_active &&
           !subscriptionData.is_cancelled &&
           moment(subscriptionData.end_date).isAfter(moment());

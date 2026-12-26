@@ -4,7 +4,7 @@ import DateTimePicker from '@react-native-community/datetimepicker';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {X} from 'lucide-react-native';
 import {dateKey,local} from './stockBook';
-
+ 
 export const C={green:'#0A4D3C',green2:'#1B6B50',bg:'#F4F7F6',white:'#fff',text:'#132F29',muted:'#61756E',border:'#DBE6E1',pale:'#E3F2EB',red:'#B43232',amber:'#966000'};
 export const row={flexDirection:'row',alignItems:'center',gap:9};
 export const card={backgroundColor:C.white,borderWidth:1,borderColor:C.border,borderRadius:18,padding:15,gap:12,shadowColor:C.green,shadowOffset:{width:0,height:3},shadowRadius:10,shadowOpacity:0.055,elevation:2};

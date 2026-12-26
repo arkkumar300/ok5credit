@@ -14,6 +14,7 @@ import * as FileSystem from 'expo-file-system';
 import { useSubscription } from './components/checkSubscription';
 import getSignedUrl from './components/signedURL';
 import { useFocusEffect } from '@react-navigation/native';
+import SubscriptionModal from './components/SubscriptionModal';
 
 // Function to format date for section headers (WhatsApp style)
 const formatSectionDate = (date) => {
@@ -264,6 +265,8 @@ export default function SupplierDetails() {
   const [payment_got_count_user, setPayment_got_count_user] = useState(0);
   const [dueDate, setDueDate] = useState(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showSubscriptionModal, setShowSubscriptionModal] = useState(false); const [customer, setCustomer] = useState(null);
+
   const { subscription, isLoading, checkSubscription } = useSubscription();
 
   const viewShotRef = useRef(null);
@@ -535,20 +538,31 @@ Your current balance is ₹${balance} ${balanceType}`;
 
   const navigateToTransaction = useCallback(
     (transactionType) => {
-      if (!subscription || !subscription.isActive) {
-        if (transactionType === 'you_got' && payment_got_count_user >= 3) {
-          setError('You have reached the limit for received transactions in Basic plan');
-          return;
-        }
-        if (transactionType === 'you_gave' && credit_given_count_user >=3) {
-          setError('You have reached the limit for given transactions in Basic plan');
-          return;
-        }
+
+      // Check expired subscription first
+      if (subscription?.hasExpired) {
+        setShowSubscriptionModal(true);
+        return;
       }
-      // Check expired subscription
-      if (subscription && subscription.hasExpired) {
-        setError("Your subscription has expired");
-        return false;
+
+      // Check Basic Plan transaction limits
+      if (!subscription?.isActive) {
+ 
+        if (
+          transactionType === 'you_got' &&
+          payment_got_count_user >= 3
+        ) {
+          setShowSubscriptionModal(true);
+          return;
+        }
+
+        if (
+          transactionType === 'you_gave' &&
+          credit_given_count_user >= 3
+        ) {
+          setShowSubscriptionModal(true);
+          return;
+        }
       }
         router.push({
         pathname: '/transaction',
@@ -570,9 +584,10 @@ Your current balance is ₹${balance} ${balanceType}`;
     [
       router,
       personId,
+      supplier?.current_balance,
       supplierMobile,
       personName,
-      subscription?.isActive,
+      subscription,
       payment_got_count_user,
       credit_given_count_user,
     ]
@@ -922,6 +937,15 @@ Your current balance is ₹${balance} ${balanceType}`;
           )}
         </View>
       </ViewShot>
+      <SubscriptionModal
+        visible={showSubscriptionModal}
+        onClose={() => setShowSubscriptionModal(false)}
+        onSubscribe={() => {
+          setShowSubscriptionModal(false);
+          router.push('/my-plan');
+        }}
+      />
+
     </SafeAreaView>
   );
 }
